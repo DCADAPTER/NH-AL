@@ -1,9 +1,9 @@
-﻿"""Reproducible initial designs and explicit saved-coordinate replay."""
+"""Reproducible initial designs and explicit saved-coordinate replay."""
 import json
 import random
 from pathlib import Path
 import numpy as np
-from scipy.special import ndtri
+from scipy.special import ndtr, ndtri
 from scipy.spatial.distance import pdist
 from scipy.stats import qmc
 from metamodels.base import integer
@@ -19,9 +19,44 @@ def initial_design(cfg, problem, seed, population):
     else:
         method = cfg.get('method', 'normal_rejection_in_search_domain')
         metadata = {'method': method, 'seed': design_seed}
-        if method == 'optimal_lhd':
-            if problem.input_distribution != 'standard_normal_independent':
-                raise ValueError('optimal_lhd currently requires independent standard normals')
+        if method == 'maximin_lhs':
+            bound = float(getattr(problem, 'bound', float('inf')))
+            if not np.isfinite(bound) or bound <= 0:
+                raise ValueError('maximin_lhs requires a finite positive problem bound')
+            restarts = integer(cfg.get('restarts', 8), 'initial_design.restarts')
+            iterations = integer(cfg.get('iterations', 100), 'initial_design.iterations', 0)
+            rng = np.random.default_rng(design_seed)
+            best, best_distance = None, -1.0
+            for restart in range(restarts):
+                unit = qmc.LatinHypercube(
+                    d=problem.d, scramble=True, seed=design_seed+restart
+                ).random(n)
+                distance = float(pdist(unit).min())
+                for _ in range(iterations):
+                    a, b = rng.choice(n, 2, replace=False)
+                    axis = rng.integers(problem.d)
+                    unit[a, axis], unit[b, axis] = unit[b, axis], unit[a, axis]
+                    proposed = float(pdist(unit).min())
+                    if proposed >= distance:
+                        distance = proposed
+                    else:
+                        unit[a, axis], unit[b, axis] = unit[b, axis], unit[a, axis]
+                if distance > best_distance:
+                    best, best_distance = unit.copy(), distance
+            points = -bound + 2.0 * bound * best
+            metadata.update(
+                criterion='maximin_euclidean_in_physical_domain',
+                domain_bounds=[-bound, bound],
+                optimizer='multistart_coordinate_exchange',
+                restarts=restarts,
+                iterations=iterations,
+                min_distance=best_distance * 2.0 * bound,
+            )
+        elif method == 'optimal_lhd':
+            if problem.input_distribution not in (
+                    'standard_normal_independent',
+                    'truncated_standard_normal_independent'):
+                raise ValueError('optimal_lhd currently requires independent normal inputs')
             restarts = integer(cfg.get('restarts', 8), 'initial_design.restarts')
             iterations = integer(cfg.get('iterations', 2000), 'initial_design.iterations', 0)
             rng = np.random.default_rng(design_seed)
@@ -42,11 +77,24 @@ def initial_design(cfg, problem, seed, population):
                         u[a,j], u[b,j] = u[b,j], u[a,j]
                 if distance > best_distance:
                     best, best_distance = u.copy(), distance
-            points = ndtri(best)
+            truncation = getattr(problem, 'truncation_sigma', None)
+            if truncation is None:
+                probabilities = best
+                transform = 'inverse_standard_normal_cdf'
+            else:
+                lower, upper = ndtr(-truncation), ndtr(truncation)
+                probabilities = lower + best * (upper-lower)
+                transform = 'inverse_truncated_standard_normal_cdf'
+            points = ndtri(probabilities)
             metadata.update(criterion='maximin_in_unit_probability_space',
                             optimizer='multistart_coordinate_exchange', restarts=restarts,
                             iterations=iterations, min_distance=best_distance,
-                            unit_points=best.tolist(), transform='inverse_standard_normal_cdf')
+                            unit_points=best.tolist(), transform=transform)
+        elif method in ('three_sigma_lhs', 'uniform_box_lhd'):
+            sigma_bound = float(cfg.get('sigma_bound', 3.5))
+            u = qmc.LatinHypercube(d=problem.d, scramble=True, seed=design_seed).random(n)
+            points = -sigma_bound + 2.0 * sigma_bound * u
+            metadata.update(sigma_bound=sigma_bound, method=method)
         elif method == 'random_from_mc_population':
             points = np.asarray(random.Random(design_seed).sample(population, n))
         elif method == 'normal_rejection_in_search_domain':

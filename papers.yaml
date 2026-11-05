@@ -508,9 +508,10 @@
         "status": "proposed_extension"
       },
       "implementation": {
-        "status": "specification_only",
+        "status": "implemented",
         "paper_reproduction_verified": false,
-        "unverified": "v1 상하한 부호 문제, 적응 calibration 유효성; 정확한 미분 방식."
+        "config": "configs/AK-MCS-C2.yaml",
+        "verified_details": "Eqs.(12)-(17) closed-form LOO predictors and Jackknife+ (J+GP) / Jackknife-minmax (J-minmax-GP) conformal intervals, Eqs.(27)-(29) C2 acquisition with piecewise analytical NH gradient, and Eqs.(30)-(31) certified failure probability gap stopping."
       }
     },
     {
@@ -542,9 +543,10 @@
         "status": "proposed_extension"
       },
       "implementation": {
-        "status": "specification_only",
+        "status": "implemented",
         "paper_reproduction_verified": false,
-        "unverified": "정확한 거리 정규화·결합식·원 stop. abs(s)만 쓰는 baseline과 구별."
+        "config": "configs/ASVM-MCS.yaml",
+        "verified_details": "Eq.(15)-(17) distance-to-boundary / distance-to-training ratio acquisition in SVM margin, and Eq.(12)-(14) exponential margin-ratio stopping criterion."
       }
     },
     {

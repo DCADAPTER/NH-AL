@@ -1,0 +1,139 @@
+{
+  "signature": {
+    "cache_version": 3,
+    "truth": {
+      "experiment": "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\runs\\ASVM-MCS",
+      "problem": {
+        "factory": "g:Problem",
+        "type": "rastrigin",
+        "dimension": 2,
+        "search_bound": null
+      },
+      "test_seed": 2026101801,
+      "reference_seed": 2026101802,
+      "n_test": 60000,
+      "n_reference": 1000000,
+      "test_failures": 4399,
+      "reference_failures": 72647,
+      "pf_test_true": 0.07331666666666667,
+      "pf_reference": 0.072647,
+      "reference_mc_95_wilson": [
+        0.0721399192055428,
+        0.07315736409974732
+      ],
+      "checkpoints": [
+        16,
+        100,
+        200,
+        300,
+        400,
+        500,
+        600
+      ],
+      "numpy": "2.5.4",
+      "scipy": "1.18.1",
+      "prediction_rule": "mean <= 0, otherwise decision_function <= 0; common sign-classifier Pf",
+      "code_hashes": {
+        "C:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\g.py": "4114edbd5b02c060c7f0af4fde3a3a63cde0d853f9883aab8cfe5583840dffd5",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\__init__.py": "be19e6d6e4298d6b64c4e2af233bcadacffe0d9aa39c6193e1e49a99c0d5ecf0",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\base.py": "9213664948aeb5ac4b75ff4659895c33e098f141a42d6b79746e94ec0aeedc1c",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\bnn.py": "87741a04a45129aacdae343c26ff70f1773b5a1a0468251cd34e78f3c2539a35",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\contracts.py": "83ebd4b72aef779b54482921df9a801bd4598d1f3c9ab71da25b9bed8f18bcd9",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\gp.py": "ca9e301f0aa78c2912e46b9b03db598d30345affbdde0bbaea477997aaa3f7b9",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\ordinary_kriging.py": "13ea56e7b84b819ad6b034e8434ba3b8e89a6fa1acb4b1b903855e9864537aca",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\pce.py": "b0f17919ca585ba5998a4eb21e0cad319a0d88fdf3e7e3ed489a4a862227d487",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\registry.py": "a889c5e8b555e0d0763706c42fa5af6ff529298ab818d4864c9650fb650854c8",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\spce.py": "9c316dda8b7b27c143d86739276bc43073e7298a5270e3a74efcb5727560ff84",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\svm.py": "924929e0d89fd95e9520e1a5e59bf7cc2c5c301fb4466c6bc7bf6355ca970220"
+      }
+    },
+    "runs": {
+      "reference": {
+        "effective_config.json": "b7df488a33d2b93fe4f1b282eb8a236738f8ca7d50721b8d6010ff1c9a414f79",
+        "evaluation.jsonl": "db6e81d3deff7077823f26bfb0b5f2545898e9899223e76cc44f561d4e9c4562",
+        "g_calls.jsonl": "1ac092e8de38149cb7b367d648a1290435b372db50fb9c1a2dfbb9eb6c3e9286",
+        "initial_design.json": "8f8beff5ce10bb5da68cff383dd4ddd93538a654919970e26b44d622c9583ad7"
+      },
+      "nh": {
+        "effective_config.json": "d15e5b1cc971b59acffcf3f5d90909a3a08659cc55fb204cc3949db2352c263a",
+        "evaluation.jsonl": "d22d6613b06cec2f9e0766c8aa7bbab3e0b0814738a402cd4ce78bb1aae3cbc8",
+        "g_calls.jsonl": "8243f988c41a64201eea32009f1807f9de84d3bb34bc4b2900352053d9d38b5e",
+        "initial_design.json": "8f8beff5ce10bb5da68cff383dd4ddd93538a654919970e26b44d622c9583ad7"
+      }
+    }
+  },
+  "metrics": [
+    {
+      "false_negative_count": 4283,
+      "false_positive_count": 87,
+      "pf_test_prediction": 0.0033833333333333332,
+      "pf_signed_error_same_set": -0.06993333333333333,
+      "pf_relative_error_same_set": 0.9538531484428279,
+      "region_error": 0.07283333333333333,
+      "region_error_relative_to_failure": 0.9934075926346897,
+      "failure_miss_rate": 0.9736303705387588,
+      "false_alarm_rate": 0.0015647200589917448,
+      "repetition": "rep_022",
+      "mode": "reference",
+      "seed": 22361015,
+      "n_true_calls": 16,
+      "model_type": "SVMClassifier",
+      "pf_relative_error_reference": 0.9534277625595918,
+      "mean_misclassification_probability": null
+    },
+    {
+      "false_negative_count": 4129,
+      "false_positive_count": 142,
+      "pf_test_prediction": 0.006866666666666667,
+      "pf_signed_error_same_set": -0.06645000000000001,
+      "pf_relative_error_same_set": 0.9063423505342123,
+      "region_error": 0.07118333333333333,
+      "region_error_relative_to_failure": 0.9709024778358718,
+      "failure_miss_rate": 0.9386224141850421,
+      "false_alarm_rate": 0.0025539109008830777,
+      "repetition": "rep_022",
+      "mode": "reference",
+      "seed": 22361015,
+      "n_true_calls": 100,
+      "model_type": "SVMClassifier",
+      "pf_relative_error_reference": 0.9054790057859695,
+      "mean_misclassification_probability": null
+    },
+    {
+      "false_negative_count": 4283,
+      "false_positive_count": 87,
+      "pf_test_prediction": 0.0033833333333333332,
+      "pf_signed_error_same_set": -0.06993333333333333,
+      "pf_relative_error_same_set": 0.9538531484428279,
+      "region_error": 0.07283333333333333,
+      "region_error_relative_to_failure": 0.9934075926346897,
+      "failure_miss_rate": 0.9736303705387588,
+      "false_alarm_rate": 0.0015647200589917448,
+      "repetition": "rep_022",
+      "mode": "nh",
+      "seed": 22361015,
+      "n_true_calls": 16,
+      "model_type": "SVMClassifier",
+      "pf_relative_error_reference": 0.9534277625595918,
+      "mean_misclassification_probability": null
+    },
+    {
+      "false_negative_count": 3803,
+      "false_positive_count": 453,
+      "pf_test_prediction": 0.017483333333333333,
+      "pf_signed_error_same_set": -0.05583333333333333,
+      "pf_relative_error_same_set": 0.761536712889293,
+      "region_error": 0.07093333333333333,
+      "region_error_relative_to_failure": 0.967492611957263,
+      "failure_miss_rate": 0.864514662423278,
+      "false_alarm_rate": 0.008147335479577706,
+      "repetition": "rep_022",
+      "mode": "nh",
+      "seed": 22361015,
+      "n_true_calls": 100,
+      "model_type": "SVMClassifier",
+      "pf_relative_error_reference": 0.7593385365764128,
+      "mean_misclassification_probability": null
+    }
+  ]
+}

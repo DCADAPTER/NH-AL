@@ -117,11 +117,11 @@ def load_iteration_replay(run_data_dir, iteration):
     y_train = np.asarray([float(row["g"]) for row in rows[:n_train]], dtype=float)
 
     replay_model_config = dict(metamodel_config)
-    for name in ("theta", "nugget"):
-        if name in training_log and name in replay_model_config:
-            replay_model_config[name] = training_log[name]
-    if "theta" in training_log and "optimize" in replay_model_config:
+    if "theta" in training_log:
+        replay_model_config["theta"] = training_log["theta"]
         replay_model_config["optimize"] = False
+    if "nugget" in training_log:
+        replay_model_config["nugget"] = training_log["nugget"]
     model = create_metamodel(replay_model_config)
     model.fit(X_train, y_train)
     _verify_training_log(training_log, getattr(model, "training_log", {}), iteration)

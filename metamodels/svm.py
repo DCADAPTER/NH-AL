@@ -15,8 +15,10 @@ class SVMClassifier(ArrayModel):
         if self.kernel not in ("rbf", "linear"):
             raise ValueError("SVM supports kernel='rbf' or 'linear'")
         self.gamma = cfg.get("gamma", "scale")
-        if self.gamma not in ("scale", "auto"):
+        if self.gamma not in ("scale", "auto", "cv"):
             self.gamma = positive(self.gamma, "gamma")
+        self.gamma_grid = cfg.get("gamma_grid", None)
+        self.cv_folds = int(cfg.get("cv_folds", 5))
         self.class_weight = cfg.get("class_weight", "balanced")
         if self.class_weight not in (None, "balanced"):
             raise ValueError("class_weight must be null or 'balanced'")
@@ -31,6 +33,19 @@ class SVMClassifier(ArrayModel):
             self.gamma_ = 1.0 / (self.dimension * z.var()) if z.var() > 0 else 1.0
         elif self.gamma == "auto":
             self.gamma_ = 1.0 / self.dimension
+        elif self.gamma == "cv":
+            n_min = min((labels == -1).sum(), (labels == 1).sum())
+            n_splits = min(self.cv_folds, int(n_min))
+            if n_splits >= 2:
+                from sklearn.model_selection import StratifiedKFold, GridSearchCV
+                grid = self.gamma_grid or np.logspace(-3, 2, 11).tolist()
+                cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=self.seed)
+                base_svc = SVC(C=self.C, kernel=self.kernel, class_weight=self.class_weight, random_state=self.seed)
+                search = GridSearchCV(base_svc, {"gamma": grid}, cv=cv, scoring="accuracy")
+                search.fit(z, labels)
+                self.gamma_ = float(search.best_params_["gamma"])
+            else:
+                self.gamma_ = 1.0 / (self.dimension * z.var()) if z.var() > 0 else 1.0
         else:
             self.gamma_ = self.gamma
         self.estimator = SVC(C=self.C, kernel=self.kernel, gamma=self.gamma_,
@@ -41,7 +56,8 @@ class SVMClassifier(ArrayModel):
                      n_support=int(self.estimator.n_support_.sum()),
                      n_failure=int((labels == -1).sum()), n_safe=int((labels == 1).sum()),
                      label_rule="g<=0 -> -1; g>0 -> +1",
-                     input_scaling="training_mean_std")
+                     input_scaling="training_mean_std",
+                     gamma=float(self.gamma_))
 
     def predict(self, x, gradient=False):
         z = (self._input(x) - self.x_center) / self.x_scale
@@ -57,3 +73,10 @@ class SVMClassifier(ArrayModel):
         score = float(weights @ kernel + self.estimator.intercept_[0])
         return Prediction(decision_function=score,
                           decision_gradient=tuple(derivative) if gradient else None)
+
+    def predict_decision_function(self, points):
+        if self.snapshot is None:
+            raise RuntimeError("Model is not fitted; call fit(X,Y) first")
+        pts = np.asarray(points, dtype=float)
+        z = (pts - self.x_center) / self.x_scale
+        return self.estimator.decision_function(z)

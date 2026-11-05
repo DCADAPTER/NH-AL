@@ -140,6 +140,17 @@ BNN has one tanh hidden layer, a variational Gaussian weight posterior and froze
 posterior draws between fits. Observation noise and weight uncertainty are separate.
 Audit-based stopping is a heuristic, not a global accuracy certificate.
 
+The `AL-BNN-PDD` profile instead selects `metamodels.bnn_citation`, a separate
+PyTorch implementation of the cited notebook's BayesianLinear network and
+training/search flow. Its configured run uses Bayesian hyperparameter search
+(30 evaluations, 3-fold CV), AdamW, mini-batches, cosine scheduling, KL annealing,
+and early stopping; the selected hyperparameters are reused on later fits.
+Posterior draws are frozen between fits for deterministic acquisition and NH
+gradients. This matches the notebook's BNN approach and configured training
+settings, but not its full experiment: the problem domain, initial DOE bounds,
+PDD projection, and evaluation protocol are adapted to this project's
+truncated-normal AL setup.
+
 ## Contracts and experiment records
 
 All models implement Metamodel and return Prediction. Unsupported fields are None.
@@ -212,13 +223,24 @@ match the saved file. A ready-to-use 10-point design is stored at
 size regenerates a design automatically. Reuse the same full config/seed to also keep
 MC populations and model fitting identical at initialization.
 
+The AL-BNN-PDD profile uses a separate `maximin_lhs` design: 500 scrambled Latin
+hypercube points are selected by multistart coordinate exchange to maximize their
+minimum Euclidean distance in the physical input box. Because that profile defines
+the input distribution as independent standard normals truncated to `[-3,3]`,
+its initial DOE is generated in `[-3,3]^2` (not the citation notebook's
+`[-5.12,5.12]^2`). The DOE covers the admissible box; probability estimates still
+use the configured truncated-normal Monte Carlo populations. Its default output
+directory is `runs/AL-BNN-PDD-maximin_lhs500` to keep it separate from earlier
+10-point AL-BNN-PDD runs.
+
 ### Population and stopping
 
 The current comparison config uses two independent standard-normal MC sets:
-`sampling.population: independent` fixes 60,000 adaptive candidates (`pool_size`,
-seed + 55); `evaluation.integration_size` fixes 60,000 evaluation points (seed + 22).
-Reference selection and NH starting points use only the adaptive set. Pf, CoV and
-minimum U use only the evaluation set. Paired runs copy identical coordinates for
+`sampling.population: independent` fixes 10,000 adaptive candidates (`pool_size`,
+seed + 55); `evaluation.integration_size` fixes 10,000 evaluation points (seed + 22).
+Reference selection and NH starting points use only the adaptive set. Pf and CoV
+use only the evaluation set. Stop-plugin uncertainty scoring is skipped unless
+`max_std_threshold` is configured. Paired runs copy identical coordinates for
 both sets without sharing mutable lists. Random-from-population initial designs
 also use the adaptive set; the default Optimal LHD remains independently generated.
 

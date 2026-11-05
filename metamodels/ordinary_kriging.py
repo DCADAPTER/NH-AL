@@ -2,9 +2,13 @@
 
 P01 Section 2, Eqs.(6)-(11); numerical scaling and boxmin search follow DACE
 (https://omicron.dk/dace.html).
+Also provides closed-form Leave-One-Out (LOO) predictors and Jackknife+ /
+Jackknife-minmax conformal prediction intervals from P15 (AK-MCS-C2),
+Section 3.1-3.2, Eqs. (12)-(17).
 """
+import math
 import numpy as np
-from scipy.linalg import cho_factor, cho_solve
+from scipy.linalg import cho_factor, cho_solve, solve_triangular
 from scipy.spatial.distance import cdist
 from .base import ArrayModel, integer, positive
 from .contracts import Prediction
@@ -30,6 +34,13 @@ class OrdinaryKriging(ArrayModel):
             raise ValueError('optimize must be boolean')
         self.restarts = integer(cfg.get('optimizer_restarts', 2), 'optimizer_restarts', 0)
         self.batch_size = integer(cfg.get('batch_size', 4096), 'batch_size')
+        self.conformal_alpha = float(cfg.get('conformal_alpha', 0.1))
+        if not math.isfinite(self.conformal_alpha) or not 0.0 < self.conformal_alpha < 1.0:
+            raise ValueError('conformal_alpha must lie in (0, 1)')
+        self.conformal_variant = str(cfg.get('conformal_variant', 'J+GP'))
+        if self.conformal_variant not in ('J+GP', 'J-minmax-GP', 'J-mm-GP'):
+            raise ValueError('conformal_variant must be J+GP or J-minmax-GP')
+        self.conformal_varepsilon = positive(cfg.get('conformal_varepsilon', 1e-12), 'conformal_varepsilon')
 
     def validate_problem(self, problem):
         if len(self.theta0) not in (1, problem.d):
@@ -148,6 +159,13 @@ class OrdinaryKriging(ArrayModel):
         if best is None:
             raise np.linalg.LinAlgError('No valid theta state within bounds')
         self.theta, self.factor, self.ri_one, self.denominator, self.beta, self.alpha, self.sigma2 = best
+        # P15 Section 3.1, Eqs. (12)-(15): closed-form LOO state from Cholesky factor of R.
+        inv_l = solve_triangular(self.factor[0], np.eye(len(self.z)), lower=True, check_finite=False)
+        self.loo_diag_r_inv = np.maximum(np.sum(inv_l**2, axis=0), 1e-12)
+        self.loo_mean_shift = self.y_scale * self.alpha / self.loo_diag_r_inv
+        self.loo_var_scale = (self.y_scale**2 * self.sigma2) / self.loo_diag_r_inv
+        self.loo_train_residual = np.abs(self.loo_mean_shift)
+        self.loo_train_std = np.sqrt(np.maximum(self.loo_var_scale, 1e-24))
         self._finish([self.theta, self.beta, self.sigma2, self.alpha],
                      trend='constant_GLS', correlation='exp(-sum(theta_j*delta_j**2))',
                      theta=self.theta.tolist(), beta=self.y_center+self.y_scale*self.beta,
@@ -166,6 +184,107 @@ class OrdinaryKriging(ArrayModel):
         mu = self.y_center + self.y_scale*(self.beta + r @ self.alpha)
         raw = self.y_scale**2*self.sigma2*(1 - np.sum(r*solved, axis=1) + correction**2/self.denominator)
         return mu, raw, r, solved, correction
+
+    def _conformal_config(self, alpha=None, variant=None, varepsilon=None):
+        if self.snapshot is None:
+            raise RuntimeError('Model is not fitted; call fit first')
+        alpha_val = self.conformal_alpha if alpha is None else float(alpha)
+        if not math.isfinite(alpha_val) or not 0.0 < alpha_val < 1.0:
+            raise ValueError('conformal_alpha must lie in (0, 1)')
+        variant_val = self.conformal_variant if variant is None else str(variant)
+        if variant_val not in ('J+GP', 'J-minmax-GP', 'J-mm-GP'):
+            raise ValueError('conformal_variant must be J+GP or J-minmax-GP')
+        eps_val = self.conformal_varepsilon if varepsilon is None else positive(varepsilon, 'conformal_varepsilon')
+        n = len(self.z)
+        # P15 Section 2, Eqs. (4)-(5): empirical order-statistic indices (0-based).
+        k_plus = min(n, max(1, int(math.ceil((1.0 - alpha_val) * (n + 1)))))
+        k_minus = min(n, max(1, int(math.floor(alpha_val * (n + 1)))))
+        r_loo = self.loo_train_residual / np.maximum(eps_val, self.loo_train_std)
+        return variant_val, eps_val, k_minus - 1, k_plus - 1, r_loo
+
+    def conformal_intervals(self, X, alpha=None, variant=None, varepsilon=None):
+        """Vectorized conformal bounds [m(x), M(x)] from P15 Eqs. (13)-(17)."""
+        variant_val, eps_val, idx_minus, idx_plus, r_loo = self._conformal_config(alpha, variant, varepsilon)
+        x = np.asarray(X, dtype=float)
+        if x.ndim != 2 or x.shape[1] != self.dimension or not np.isfinite(x).all():
+            raise ValueError('Expected finite X with shape (n,d)')
+        lower = np.empty(len(x), dtype=float)
+        upper = np.empty(len(x), dtype=float)
+        for start in range(0, len(x), self.batch_size):
+            end = start + self.batch_size
+            mu, raw, _, solved, _ = self._moments((x[start:end] - self.x_center) / self.x_scale)
+            var = np.maximum(raw, 1e-12)
+            loo_mean = mu[:, None] - solved * self.loo_mean_shift[None, :]
+            loo_var = np.maximum(var[:, None] + (solved**2) * self.loo_var_scale[None, :], 1e-12)
+            width = r_loo[None, :] * np.maximum(eps_val, np.sqrt(loo_var))
+            if variant_val == 'J+GP':
+                lo_cand = loo_mean - width
+                hi_cand = loo_mean + width
+                lower[start:end] = np.partition(lo_cand, idx_minus, axis=1)[:, idx_minus]
+                upper[start:end] = np.partition(hi_cand, idx_plus, axis=1)[:, idx_plus]
+            else:
+                # Barber et al. (2021) / P15 Eq. (7): J-minmax-GP subtracts and adds q_plus
+                # so that J+GP is always a subset of J-minmax-GP.
+                q_plus = np.partition(width, idx_plus, axis=1)[:, idx_plus]
+                lower[start:end] = np.min(loo_mean, axis=1) - q_plus
+                upper[start:end] = np.max(loo_mean, axis=1) + q_plus
+        return lower, upper
+
+    def conformal_interval(self, x, alpha=None, variant=None, varepsilon=None, gradient=False):
+        """Single-point conformal bounds [m(x), M(x)] and optional piecewise gradients."""
+        variant_val, eps_val, idx_minus, idx_plus, r_loo = self._conformal_config(alpha, variant, varepsilon)
+        z = (self._input(x) - self.x_center) / self.x_scale
+        mu, raw, r, solved, correction = self._moments(z[None, :])
+        mu0 = float(mu[0])
+        var0 = max(float(raw[0]), 1e-12)
+        c = solved[0]
+        loo_mean = mu0 - c * self.loo_mean_shift
+        raw_loo_var = var0 + (c**2) * self.loo_var_scale
+        loo_var = np.maximum(raw_loo_var, 1e-12)
+        loo_std = np.sqrt(loo_var)
+        width = r_loo * np.maximum(eps_val, loo_std)
+
+        if variant_val == 'J+GP':
+            lo_cand = loo_mean - width
+            hi_cand = loo_mean + width
+            i_lo = int(np.argsort(lo_cand, kind='mergesort')[idx_minus])
+            i_hi = int(np.argsort(hi_cand, kind='mergesort')[idx_plus])
+            lower = float(lo_cand[i_lo])
+            upper = float(hi_cand[i_hi])
+        else:
+            i_mean_min = int(np.argmin(loo_mean))
+            i_mean_max = int(np.argmax(loo_mean))
+            order_w = np.argsort(width, kind='mergesort')
+            i_w_plus = int(order_w[idx_plus])
+            lower = float(loo_mean[i_mean_min] - width[i_w_plus])
+            upper = float(loo_mean[i_mean_max] + width[i_w_plus])
+
+        if not gradient:
+            return lower, upper
+
+        dr = -2 * self.theta * (z - self.z) / self.x_scale * r[0, :, None]
+        dm = self.y_scale * (dr.T @ self.alpha)
+        dv = (self.y_scale**2 * self.sigma2 * (
+            -2 * dr.T @ c - 2 * correction[0] / self.denominator * (dr.T @ self.ri_one)
+        )) if raw[0] > 1e-12 else np.zeros(self.dimension, dtype=float)
+        dc = cho_solve(self.factor, dr, check_finite=False)
+
+        def grad_loo_mean(idx):
+            return dm - self.loo_mean_shift[idx] * dc[idx]
+
+        def grad_width(idx):
+            if loo_std[idx] <= eps_val or raw_loo_var[idx] <= 1e-12:
+                return np.zeros(self.dimension, dtype=float)
+            d_loo_var = dv + 2.0 * c[idx] * self.loo_var_scale[idx] * dc[idx]
+            return r_loo[idx] * d_loo_var / (2.0 * loo_std[idx])
+
+        if variant_val == 'J+GP':
+            d_lower = grad_loo_mean(i_lo) - grad_width(i_lo)
+            d_upper = grad_loo_mean(i_hi) + grad_width(i_hi)
+        else:
+            d_lower = grad_loo_mean(i_mean_min) - grad_width(i_w_plus)
+            d_upper = grad_loo_mean(i_mean_max) + grad_width(i_w_plus)
+        return lower, upper, d_lower, d_upper
 
     def predict_moments(self, X):
         if self.snapshot is None:

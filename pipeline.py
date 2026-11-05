@@ -245,19 +245,21 @@ def prepare(cfg, mode):
     if getattr(evaluator, "requires_shared_population", False):
         if cfg["sampling"].get("population") != "integration":
             raise ValueError("Stop plugin requires sampling.population=integration")
-        if problem.bound != float("inf"):
+        if problem.search_bound != float("inf"):
             raise ValueError("Shared MC population requires problem.search_bound=null (untruncated)")
     holdout = getattr(evaluator, "requires_independent_population", False)
     if holdout:
         if population_source != "independent":
             raise ValueError("Holdout stop requires sampling.population=independent")
-        if problem.bound != float("inf"):
+        if problem.search_bound != float("inf"):
             raise ValueError("Holdout MC population requires problem.search_bound=null (untruncated)")
     adaptive_population = (problem.sample(random.Random(seed+55), cfg["sampling"]["pool_size"], search=True)
                            if population_source == "independent" else None)
     design_population = adaptive_population if adaptive_population is not None else integration
     method = cfg["initial_design"].get("method", "normal_rejection_in_search_domain")
-    if method not in ("random_from_mc_population", "normal_rejection_in_search_domain", "optimal_lhd"):
+    if method not in ("random_from_mc_population", "normal_rejection_in_search_domain", "maximin_lhs",
+                      "optimal_lhd",
+                      "three_sigma_lhs", "uniform_box_lhd"):
         raise ValueError("Unsupported initial_design.method")
     if method == "random_from_mc_population" and initial > len(design_population):
         raise ValueError("Initial design exceeds MC population")

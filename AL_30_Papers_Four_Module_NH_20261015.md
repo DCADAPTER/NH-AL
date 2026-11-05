@@ -448,8 +448,8 @@ Batch, portfolio, system, time-dependent 방법은 이산 선택을 고정한 x-
 | 3-B. Acquisition | $a(x)=(M(x)-m(x))/2$, max; admissible iff $m(x)\leq 0\leq M(x)$. |
 | 3-C. Gradient | quantile/구간 gate가 비매끄러움; exact piecewise 또는 명시적 proxy. |
 | 3-D. NH 추가 최적화 **[제안]** | ambiguous set 제약을 유지해 refine; gate 위반점 배제. |
-| 4. 평가·종료 | $P_f^{\mathrm{lower}}=\operatorname{mean}(\mathbf{1}[M\leq 0])$, $P_f^{\mathrm{upper}}=\operatorname{mean}(\mathbf{1}[m\leq 0])$; gap과 적분오차. 보장조건 별도 확인. |
-| 구현 전 확인사항 | v1 상하한 부호 문제, 적응 calibration 유효성; 정확한 미분 방식. |
+| 4. 평가·종료 | $P_f^{\mathrm{lower}}=\operatorname{mean}(\mathbf{1}[M\leq 0])$, $P_f^{\mathrm{upper}}=\operatorname{mean}(\mathbf{1}[m\leq 0])$; $\Delta P_f = P_f^{\mathrm{upper}} - P_f^{\mathrm{lower}} \le \varepsilon_{\mathrm{stop}}$ (`stop.AK-MCS-C2:Stop`). |
+| 구현 완료 상세 | `metamodels.ordinary_kriging:OrdinaryKriging` (Eqs. 12–17 closed-form LOO & `J+GP`/`J-minmax-GP`), `adaptive:C2Acquisition` (Eqs. 27–29), `stop.AK-MCS-C2:Stop` (Eqs. 30–31), `configs/AK-MCS-C2.yaml`. |
 
 ### P16. ASVM-MCS (2017)
 
@@ -464,7 +464,7 @@ Batch, portfolio, system, time-dependent 방법은 이산 선택을 고정한 x-
 | 3-C. Gradient | RBF decision gradient + nearest-neighbor 거리의 piecewise gradient. |
 | 3-D. NH 추가 최적화 **[제안]** | Reference 점을 seed로 원 score 추가 최적화; 기존 NH의 별도 repulsion 추가는 별도 variant. |
 | 4. 평가·종료 | SVM 실패분류 기반 MCS Pf; 원 learning stop 별도 확인. |
-| 구현 전 확인사항 | 정확한 거리 정규화·결합식·원 stop. abs(s)만 쓰는 baseline과 구별. |
+| 구현 현황 | 모듈화 구현 완료 (`configs/ASVM-MCS.yaml`, `adaptive:ASVMAcquisition`, `stop.ASVM-MCS:Stop`). 식 (15)-(17) 마진 거리 정규화 비율 및 식 (12)-(14) 지수 피팅 마진비율 수렴 판정식 구현. |
 
 ### P17. SS-SVM (2011)
 

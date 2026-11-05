@@ -10,6 +10,9 @@ def _mc_metrics(model, integration):
     if field == "mean" and callable(getattr(model, "predict_moments", None)):
         mean, _ = model.predict_moments(integration)
         failures = int((mean <= 0).sum())
+    elif field == "decision_function" and callable(getattr(model, "predict_decision_function", None)):
+        decision = model.predict_decision_function(integration)
+        failures = int((decision <= 0).sum())
     else:
         failures = sum(model.predict(x).require(field) <= 0 for x in integration)
     n = len(integration)

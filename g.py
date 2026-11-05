@@ -11,13 +11,22 @@ class Problem:
         self.kind = cfg["type"]
         self.d = int(cfg.get("dimension", 2))
         self.beta = float(cfg.get("beta", 2.5))
+        self.k = float(cfg.get("k", 6.0))
         self.stochastic_response = self.kind == "stochastic_linear_uniform"
         self.latent_half_width = float(cfg.get("latent_half_width", 0.5))
         self.response_rng = random.Random(int(cfg.get("response_seed", 0)))
         bound = cfg.get("search_bound", 5.0)
-        self.bound = math.inf if bound is None else float(bound)
-        if self.d < 1 or self.bound <= 0:
+        self.search_bound = math.inf if bound is None else float(bound)
+        truncation = cfg.get("truncation_sigma")
+        self.truncation_sigma = None if truncation is None else float(truncation)
+        if self.d < 1 or self.search_bound <= 0:
             raise ValueError("dimension and search_bound must be positive")
+        if self.truncation_sigma is not None and (
+                not math.isfinite(self.truncation_sigma) or self.truncation_sigma <= 0):
+            raise ValueError("truncation_sigma must be finite and positive")
+        self.bound = min(self.search_bound, self.truncation_sigma or math.inf)
+        if self.truncation_sigma is not None:
+            self.input_distribution = "truncated_standard_normal_independent"
         if self.kind not in ("linear_normal", "four_branch", "rastrigin",
                              "stochastic_linear_uniform"):
             raise ValueError("Unknown problem: " + self.kind)
@@ -26,7 +35,11 @@ class Problem:
         if self.stochastic_response and (
                 not math.isfinite(self.latent_half_width) or self.latent_half_width <= 0):
             raise ValueError("latent_half_width must be finite and positive")
-        self.target = "P(g(X)<=0), X~N(0,I); search bound does not truncate integration"
+        self.target = (
+            f"P(g(X)<=0 | |X_i|<={self.truncation_sigma}), independent X_i~N(0,1)"
+            if self.truncation_sigma is not None else
+            "P(g(X)<=0), X~N(0,I); search bound does not truncate integration"
+        )
 
     def sample(self, rng, n, search=False):
         result = []
@@ -34,7 +47,11 @@ class Problem:
         while len(result) < n:
             x = [rng.gauss(0, 1) for _ in range(self.d)]
             attempts += 1
-            if not search or self.admissible(x):
+            inside_truncation = (
+                self.truncation_sigma is None
+                or all(abs(v) <= self.truncation_sigma for v in x)
+            )
+            if inside_truncation and (not search or self.admissible(x)):
                 result.append(x)
             if attempts > max(100000, 10000*n):
                 raise RuntimeError("Search-domain rejection sampling exhausted")
@@ -60,7 +77,7 @@ class Problem:
         a, b = x
         return min(3 + .1*(a-b)**2 - (a+b)/math.sqrt(2),
                    3 + .1*(a-b)**2 + (a+b)/math.sqrt(2),
-                   (a-b) + 6/math.sqrt(2), (b-a) + 6/math.sqrt(2))
+                   (a-b) + self.k/math.sqrt(2), (b-a) + self.k/math.sqrt(2))
 
     def exact_pf(self):
         if self.kind == "linear_normal":

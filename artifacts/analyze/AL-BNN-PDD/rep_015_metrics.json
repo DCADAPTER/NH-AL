@@ -1,0 +1,157 @@
+{
+  "signature": {
+    "cache_version": 3,
+    "truth": {
+      "experiment": "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\runs\\AL-BNN-PDD",
+      "problem": {
+        "factory": "g:Problem",
+        "type": "rastrigin",
+        "dimension": 2,
+        "search_bound": null
+      },
+      "test_seed": 2026101801,
+      "reference_seed": 2026101802,
+      "n_test": 60000,
+      "n_reference": 1000000,
+      "test_failures": 4399,
+      "reference_failures": 72647,
+      "pf_test_true": 0.07331666666666667,
+      "pf_reference": 0.072647,
+      "reference_mc_95_wilson": [
+        0.0721399192055428,
+        0.07315736409974732
+      ],
+      "checkpoints": [
+        10,
+        100,
+        200,
+        300,
+        400,
+        500,
+        600
+      ],
+      "numpy": "2.5.4",
+      "scipy": "1.18.1",
+      "prediction_rule": "mean <= 0, otherwise decision_function <= 0; common sign-classifier Pf",
+      "code_hashes": {
+        "C:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\g.py": "4114edbd5b02c060c7f0af4fde3a3a63cde0d853f9883aab8cfe5583840dffd5",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\__init__.py": "be19e6d6e4298d6b64c4e2af233bcadacffe0d9aa39c6193e1e49a99c0d5ecf0",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\base.py": "9213664948aeb5ac4b75ff4659895c33e098f141a42d6b79746e94ec0aeedc1c",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\bnn.py": "cb203882cf88503333c6b9b8c5236dd13509c327926d0d72292a17c83c6df965",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\contracts.py": "83ebd4b72aef779b54482921df9a801bd4598d1f3c9ab71da25b9bed8f18bcd9",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\gp.py": "ca9e301f0aa78c2912e46b9b03db598d30345affbdde0bbaea477997aaa3f7b9",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\ordinary_kriging.py": "c6c56e75b6a7b9c2b2fe3fbf838e21e98749efa63bef412701f86de702f7f4bb",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\pce.py": "b0f17919ca585ba5998a4eb21e0cad319a0d88fdf3e7e3ed489a4a862227d487",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\registry.py": "a889c5e8b555e0d0763706c42fa5af6ff529298ab818d4864c9650fb650854c8",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\spce.py": "9c316dda8b7b27c143d86739276bc43073e7298a5270e3a74efcb5727560ff84",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\svm.py": "924929e0d89fd95e9520e1a5e59bf7cc2c5c301fb4466c6bc7bf6355ca970220"
+      }
+    },
+    "runs": {
+      "reference": {
+        "effective_config.json": "83490493d3e72f2bd0b9a00184958bc7a259c769d1818af159af0bb72ba16ae6",
+        "evaluation.jsonl": "ac3d2836da8615d9f02d575e82724890baf1675822b65561de9fbf3bcc703c5a",
+        "g_calls.jsonl": "0ea1b917f0f62276015c92b2099a3f5875bfdce4577b64f755351dd0248b7287",
+        "initial_design.json": "d07b5c2493eb9aff55be5a025ee9e706c0eb71af707416fc6c71af38366442f6"
+      },
+      "nh": {
+        "effective_config.json": "c1f1a182c8238e0666d6677de873def4162ab22bfdb87432ab8d57126d56e11b",
+        "evaluation.jsonl": "360f19c440ec06f4fbbef9d0cd1c78b210131b9d4df28c3cdb2c4aa0855208b4",
+        "g_calls.jsonl": "90319e48efd6ee499cc078044e03300c6e1cca3ffc1da6d6825058b4bc6e4358",
+        "initial_design.json": "d07b5c2493eb9aff55be5a025ee9e706c0eb71af707416fc6c71af38366442f6"
+      }
+    }
+  },
+  "metrics": [
+    {
+      "false_negative_count": 3909,
+      "false_positive_count": 2968,
+      "pf_test_prediction": 0.057633333333333335,
+      "pf_signed_error_same_set": -0.015683333333333334,
+      "pf_relative_error_same_set": 0.2139122527847238,
+      "region_error": 0.11461666666666667,
+      "region_error_relative_to_failure": 1.5633098431461696,
+      "failure_miss_rate": 0.8886110479654467,
+      "false_alarm_rate": 0.053380334886063203,
+      "repetition": "rep_015",
+      "mode": "reference",
+      "seed": 21661015,
+      "n_true_calls": 10,
+      "model_type": "BayesianNeuralNetwork",
+      "pf_relative_error_reference": 0.20666602429097786,
+      "mean_misclassification_probability": 0.047808559508364955
+    },
+    {
+      "false_negative_count": 3003,
+      "false_positive_count": 5002,
+      "pf_test_prediction": 0.10663333333333333,
+      "pf_signed_error_same_set": 0.03331666666666666,
+      "pf_relative_error_same_set": 0.45442145942259604,
+      "region_error": 0.13341666666666666,
+      "region_error_relative_to_failure": 1.8197317572175495,
+      "failure_miss_rate": 0.6826551488974767,
+      "false_alarm_rate": 0.08996241074800813,
+      "repetition": "rep_015",
+      "mode": "reference",
+      "seed": 21661015,
+      "n_true_calls": 100,
+      "model_type": "BayesianNeuralNetwork",
+      "pf_relative_error_reference": 0.4678284489838992,
+      "mean_misclassification_probability": 0.006669348059089964
+    },
+    {
+      "false_negative_count": 2962,
+      "false_positive_count": 6114,
+      "pf_test_prediction": 0.12585,
+      "pf_signed_error_same_set": 0.05253333333333332,
+      "pf_relative_error_same_set": 0.7165264832916572,
+      "region_error": 0.15126666666666666,
+      "region_error_relative_to_failure": 2.063196180950216,
+      "failure_miss_rate": 0.6733348488292794,
+      "false_alarm_rate": 0.10996205104224745,
+      "repetition": "rep_015",
+      "mode": "reference",
+      "seed": 21661015,
+      "n_true_calls": 200,
+      "model_type": "BayesianNeuralNetwork",
+      "pf_relative_error_reference": 0.7323495808498628,
+      "mean_misclassification_probability": 0.004039002733871039
+    },
+    {
+      "false_negative_count": 3394,
+      "false_positive_count": 2160,
+      "pf_test_prediction": 0.05275,
+      "pf_signed_error_same_set": -0.02056666666666667,
+      "pf_relative_error_same_set": 0.2805182996135485,
+      "region_error": 0.09256666666666667,
+      "region_error_relative_to_failure": 1.2625596726528756,
+      "failure_miss_rate": 0.7715389861332121,
+      "false_alarm_rate": 0.0388482221542778,
+      "repetition": "rep_015",
+      "mode": "reference",
+      "seed": 21661015,
+      "n_true_calls": 300,
+      "model_type": "BayesianNeuralNetwork",
+      "pf_relative_error_reference": 0.2738860517295966,
+      "mean_misclassification_probability": 0.004358682365744043
+    },
+    {
+      "false_negative_count": 3909,
+      "false_positive_count": 2968,
+      "pf_test_prediction": 0.057633333333333335,
+      "pf_signed_error_same_set": -0.015683333333333334,
+      "pf_relative_error_same_set": 0.2139122527847238,
+      "region_error": 0.11461666666666667,
+      "region_error_relative_to_failure": 1.5633098431461696,
+      "failure_miss_rate": 0.8886110479654467,
+      "false_alarm_rate": 0.053380334886063203,
+      "repetition": "rep_015",
+      "mode": "nh",
+      "seed": 21661015,
+      "n_true_calls": 10,
+      "model_type": "BayesianNeuralNetwork",
+      "pf_relative_error_reference": 0.20666602429097786,
+      "mean_misclassification_probability": 0.047808559508364955
+    }
+  ]
+}

@@ -86,6 +86,18 @@ The example U criterion uses posterior mean/std as a heuristic; it does not
 assert that the BNN response posterior is exactly Gaussian.
 Pf integrates the sign of the posterior mean, not posterior failure probability.
 
+## Citation-style BNN / `metamodels.bnn_citation`
+
+This separate PyTorch plugin is used by the `AL-BNN-PDD` profile; it does not
+replace the NumPy `bnn` plugin above. It implements BayesianLinear layers with
+mean-field Gaussian weights and supports Bayesian hyperparameter search,
+AdamW, mini-batch training, cosine scheduling, KL annealing, and early stopping.
+The profile sets 30 search evaluations with 3-fold CV, 800 initial-fit epochs,
+500 adaptive-fit epochs, and 500 posterior draws. Search results are retained
+and reused on later fits. Posterior weight draws are frozen between fits for
+deterministic predictions and gradients. See `configs/AL-BNN-PDD.yaml` for the
+complete profile and its domain/PDD/evaluation adaptations.
+
 ## Preflight compatibility
 
 pipeline.prepare checks before true g calls or output directory creation:
