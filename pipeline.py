@@ -4,6 +4,7 @@ import csv
 import importlib
 import json
 import random
+import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,7 +58,7 @@ class Pipeline:
     initial_metadata: dict
     adaptive_population: list | None = None
 
-    def run(self, out, replay=()):
+    def run(self, out, replay=(), resume_from=None):
         """Execute this validated combination; only the oracle calls true g."""
         start_run=time.perf_counter()
         cfg, mode = self.config, self.mode
@@ -66,10 +67,38 @@ class Pipeline:
         evaluator = self.evaluator
         integration, audit = self.integration, self.audit
         out = Path(out)
-        out.mkdir(parents=True,exist_ok=False)
+        saved_calls = saved_selection = saved_evaluations = None
+        if resume_from is not None:
+            source = Path(resume_from)
+            saved_calls = [json.loads(s) for s in (source/'g_calls.jsonl').read_text(encoding='utf-8').splitlines()]
+            saved_selection = [json.loads(s) for s in (source/'selection.jsonl').read_text(encoding='utf-8').splitlines()]
+            saved_evaluations = [json.loads(s) for s in (source/'evaluation.jsonl').read_text(encoding='utf-8').splitlines()]
+            expected = dict(cfg, mode=mode)
+            design = json.loads((source/'initial_design.json').read_text(encoding='utf-8'))
+            fixed = json.loads((source/'fixed_samples.json').read_text(encoding='utf-8'))
+            if (json.loads((source/'effective_config.json').read_text(encoding='utf-8')) != expected or
+                    design['X'] != self.initial_points or
+                    fixed['integration'] != integration or
+                    fixed.get('adaptive') != self.adaptive_population or
+                    len(saved_calls) < len(self.initial_points) or
+                    len(saved_selection) != len(saved_calls)-len(self.initial_points) or
+                    len(saved_evaluations) != len(saved_selection) or
+                    not saved_evaluations or
+                    saved_evaluations[-1]['n_true_calls'] != len(saved_calls)-1 or
+                    saved_evaluations[-1]['iteration'] != len(saved_selection)-1 or
+                    any(row['status'] != 'ok' for row in saved_calls) or
+                    list(saved_calls) != list(replay)):
+                raise ValueError('Saved ABSVR checkpoint does not match the prepared run')
+            shutil.copytree(source, out)
+        else:
+            out.mkdir(parents=True,exist_ok=False)
         (out/"effective_config.json").write_text(json.dumps(dict(cfg,mode=mode),indent=2),encoding="utf-8")
         seed=int(cfg["seed"])
-        oracle=Evaluator(problem,out/"g_calls.jsonl",replay=replay)
+        oracle=Evaluator(problem,out/"g_calls.jsonl",replay=() if saved_calls is not None else replay)
+        if saved_calls is not None:
+            oracle.cache = {tuple(row['x']): row['y'] for row in saved_calls}
+            oracle.n_calls = len(saved_calls)
+            oracle.total_seconds = sum(row['seconds'] for row in saved_calls)
         X = copy.deepcopy(self.initial_points)
         # Save coordinates BEFORE true g calls, even if an initial evaluation fails.
         design_record = dict(self.initial_metadata, X=X)
@@ -87,6 +116,23 @@ class Pipeline:
             samples["adaptive"] = self.adaptive_population
         (out/"fixed_samples.json").write_text(json.dumps(samples),encoding="utf-8")
         iteration=0
+        if saved_calls is not None:
+            import numpy as np
+            X.extend([row['x'] for row in saved_calls[len(X):]])
+            Y.extend([row['y'] for row in saved_calls[len(Y):]])
+            iteration = len(saved_selection)
+            records = saved_selection
+            log = saved_evaluations[-1]['training_log']
+            model.response_scale = log['response_scale']
+            model._previous_parameters = np.log([
+                *log['theta'], log['regularization_lambda'], log['epsilon']]
+                if log['loss'] == 'epsilon_squared' else
+                [*log['theta'], log['regularization_lambda']])
+            totals['evaluation_seconds'] = sum(row['evaluation_seconds'] for row in saved_evaluations)
+            for key in ('candidate_seconds','reference_seconds','nh_seconds','rescore_seconds'):
+                totals[key] = sum(row[key] for row in records)
+            for key in ('score_points','energy_points','gradient_points'):
+                totals['sampling_'+key] = sum(row[key] for row in records)
         population_rng = random.Random(seed+44)
         while True:
             t=time.perf_counter()
@@ -201,6 +247,10 @@ class Pipeline:
         if oracle.n_calls < len(replay):
             raise ValueError("Resume stopped before consuming saved observations")
         summary["replayed_true_calls"] = len(replay)
+        if saved_calls is not None:
+            summary['fast_resumed_true_calls'] = len(saved_calls)
+            summary['fit_seconds_scope'] = 'post_resume_only'
+            summary['wall_seconds_scope'] = 'post_resume_only'
         with (out/"training.csv").open("w",newline="",encoding="utf-8") as f:
             writer=csv.writer(f);writer.writerow([f"x{i}" for i in range(problem.d)]+["g"])
             writer.writerows([*x,y] for x,y in zip(X,Y))
@@ -259,7 +309,7 @@ def prepare(cfg, mode):
     method = cfg["initial_design"].get("method", "normal_rejection_in_search_domain")
     if method not in ("random_from_mc_population", "normal_rejection_in_search_domain", "maximin_lhs",
                       "optimal_lhd",
-                      "three_sigma_lhs", "uniform_box_lhd"):
+                      "three_sigma_lhs", "uniform_box_lhd", "uniform_box_random"):
         raise ValueError("Unsupported initial_design.method")
     if method == "random_from_mc_population" and initial > len(design_population):
         raise ValueError("Initial design exceeds MC population")

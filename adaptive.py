@@ -119,6 +119,29 @@ class EFFAcquisition:
         return gradient.tolist()
 
 
+class ABSVRERFAcquisition(EFFAcquisition):
+    """P32 Eq. (31) AS PRINTED (plus sign), in fixed normalized g units.
+
+    The printed formula differs from the usual expected sign-loss formula.
+    See docs/ABSVR.md for the paper's internal inconsistencies.
+    """
+    kind = 'absvr_erf'
+    gradient_kind = 'analytic_negative_printed_erf'
+
+    def _terms(self, mean, variance):
+        import numpy as np
+        from scipy.special import ndtr
+        scale = getattr(self.model, 'response_scale', None) or 1.
+        sigma = np.sqrt(variance)
+        z = np.abs(mean)/sigma
+        phi = np.exp(-.5*z*z)/np.sqrt(2*np.pi)
+        tail = ndtr(-z)
+        erf = (np.abs(mean)*tail+sigma*phi)/scale
+        dm = np.sign(mean)*(tail-2*z*phi)/scale
+        ds = phi*(1+2*z*z)/scale
+        return erf, dm, ds, sigma
+
+
 class ALSPCEAcquisition:
     """P26 learning function: input density times epistemic Var[s_hat(x)]."""
     direction = "max"

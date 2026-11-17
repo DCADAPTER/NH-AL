@@ -37,6 +37,16 @@ def main(argv=None):
         return
 
     cfg = read_config(args.config)
+    if cfg.get('sampling', {}).get('factory') == 'sampling_ssis:SSISSampler':
+        from run_ssis import main as run_ssis
+        forwarded = ['--config', args.config, '--mode', args.mode or 'reference']
+        if args.output:
+            forwarded += ['--output', args.output]
+        if args.resume:
+            forwarded.append('--resume')
+        if args.check_config:
+            forwarded.append('--check-config')
+        return run_ssis(forwarded)
     mode = args.mode or cfg["mode"]
     from experiments import repeat, repetition_config
     if args.check_config:

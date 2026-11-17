@@ -5,10 +5,10 @@ import time
 from metamodels.contracts import CompatibilityError
 
 
-def _mc_metrics(model, integration):
+def _mc_metrics(model, integration, moments=None):
     field = "mean" if "mean" in model.capabilities else "decision_function"
-    if field == "mean" and callable(getattr(model, "predict_moments", None)):
-        mean, _ = model.predict_moments(integration)
+    if field == "mean" and (moments is not None or callable(getattr(model, "predict_moments", None))):
+        mean, _ = moments if moments is not None else model.predict_moments(integration)
         failures = int((mean <= 0).sum())
     elif field == "decision_function" and callable(getattr(model, "predict_decision_function", None)):
         decision = model.predict_decision_function(integration)
@@ -98,8 +98,12 @@ class PluginMCEvaluation(BudgetMCEvaluation):
         if acquisition.kind not in self.supported_acquisition_kinds:
             raise CompatibilityError("Stop plugin does not support this acquisition")
         start = time.perf_counter()
-        metrics = _mc_metrics(model, self.integration)
-        decision = self.stop_plugin.evaluate(model, acquisition, self.integration, metrics)
+        moments = (model.predict_moments(self.integration)
+                   if getattr(self.stop_plugin, 'uses_prediction_moments', False) else None)
+        metrics = _mc_metrics(model, self.integration, moments)
+        decision = (self.stop_plugin.evaluate(model, acquisition, self.integration, metrics,
+                                              moments=moments) if moments is not None else
+                    self.stop_plugin.evaluate(model, acquisition, self.integration, metrics))
         decision.setdefault("expand_population", False)
         if not decision["converged"]:
             if n_calls >= self.cfg["max_true_calls"]:

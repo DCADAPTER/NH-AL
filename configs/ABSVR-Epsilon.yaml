@@ -1,0 +1,89 @@
+# P32 model on the AK-MCS comparison problem/protocol. See docs/ABSVR.md.
+profile: metamodel_demo
+mode: reference
+seed: 20261015                   # Implementation choice; not supplied by paper
+repetitions: 100                 # Match AK-MCS comparison runs; rep_001..rep_100
+output: runs/ABSVR-Epsilon
+reference:
+  id: P32
+  name: B-epsilon-SVR-MCS
+  doi: 10.1016/j.ress.2020.107286
+  source_pdf: citations/P32 ABSVR.pdf
+  paper_reproduction_verified: false
+  paper_example:
+    section: '4.2, Table 2'
+    reported_pf: 0.07232
+    reported_calls: 302
+    mc_reference_size: 100000
+  interpretation:
+    - ERF uses the plus sign printed in Eq. (31), despite the usual risk formula's minus sign.
+    - Numerical experiments specify Eq. (34); combined Eq. (35) is an optional stop setting.
+    - User-selected AK-MCS comparison: 10-point optimal LHD and independent 60000-point normal MC sets.
+    - These initial/sampling conditions differ from P32's 20-point uniform DOE and shared LHS pool.
+problem:
+  factory: g:Problem
+  type: rastrigin
+  dimension: 2
+  search_bound: null
+initial_design:
+  size: 10
+  method: optimal_lhd
+  seed: 20261026
+  restarts: 8
+  iterations: 2000
+metamodel:
+  factory: metamodels.bayesian_svr:BayesianSVR
+  loss: epsilon_squared
+  epsilon: 0.01
+  epsilon_bounds: [0.00001, 0.5]
+  # BME tunes theta/lambda. Starts, bounds and numerical settings are our choices.
+  theta: [1.0, 1.0]
+  theta_bounds: [0.001, 100.0]
+  lambda: 1000.0
+  lambda_bounds: [1.0, 100000000.0]
+  optimize: true
+  optimizer_maxfev: 1500
+  jitter: 1.0e-10
+  batch_size: 4096
+acquisition:
+  factory: adaptive:ABSVRERFAcquisition
+  type: ERF
+  direction: max
+sampling:
+  factory: adaptive:BatchedPoolSelector
+  population: independent
+  pool_size: 60000
+  min_distance: 1.0e-6
+nh:
+  factory: nh:NestedHamiltonianPrototype
+  status: optional_extension_not_part_of_P32
+  dt: 0.03
+  steps: 15
+  max_paths: 4
+  max_depth: 1
+  max_retries: 6
+  mass: 1
+  temperature: 0.2
+  energy_tolerance: 0.001
+  child:
+    method: lbfgsb
+    radius: 0.5
+    maxiter: 30
+    maxfun: 80
+    maxls: 20
+    ftol: 1.0e-12
+    gtol: 1.0e-6
+evaluation:
+  factory: evaluation:PluginMCEvaluation
+  integration_size: 60000
+  audit_size: 1
+  max_true_calls: 600            # Operational cap, not reported calls or convergence
+  population_increment: 60000 # Required interface; P32 stop does not expand
+  max_population_size: 60000
+  stop:
+    factory: stop.ABSVR:Stop
+    population_mode: holdout
+    criterion: ci               # Eq. (34), per Section 4; combined selects Eq. (35)
+    epsilon1: 0.001             # Only gates convergence when criterion=combined
+    epsilon2: 0.05
+    ci_multiplier: 1.96

@@ -90,6 +90,13 @@ def initial_design(cfg, problem, seed, population):
                             optimizer='multistart_coordinate_exchange', restarts=restarts,
                             iterations=iterations, min_distance=best_distance,
                             unit_points=best.tolist(), transform=transform)
+        elif method == 'uniform_box_random':
+            sigma_bound = float(cfg.get('sigma_bound', 3.0))
+            if not np.isfinite(sigma_bound) or sigma_bound <= 0:
+                raise ValueError('sigma_bound must be finite and positive')
+            points = np.random.default_rng(design_seed).uniform(
+                -sigma_bound, sigma_bound, size=(n, problem.d))
+            metadata.update(sigma_bound=sigma_bound)
         elif method in ('three_sigma_lhs', 'uniform_box_lhd'):
             sigma_bound = float(cfg.get('sigma_bound', 3.5))
             u = qmc.LatinHypercube(d=problem.d, scramble=True, seed=design_seed).random(n)

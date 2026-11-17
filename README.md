@@ -322,3 +322,16 @@ for the same starting point/model/random seed. Adam remains unimplemented and is
 rejected explicitly. The selection log's nh_diagnostics records method, path counts
 and per-L-BFGS-B-child start/bounds, best energy, status, evaluation counts and time.
 All energy/gradient calls also contribute to the existing sampling cost counters.
+
+
+## P32 ABSVR (Bayesian SVR)
+
+`configs/ABSVR-LS.yaml` and `configs/ABSVR-Epsilon.yaml` implement the two Bayesian SVR variants on the existing 2D Rastrigin problem. See [the paper conditions, ambiguities, config comparison and validation](docs/ABSVR.md). Both use the existing factory-based metamodel/problem/acquisition/stop interfaces.
+
+```powershell
+.venv/Scripts/python run.py --config configs/ABSVR-LS.yaml --check-config
+.venv/Scripts/python run.py --config configs/ABSVR-LS.yaml
+.venv/Scripts/python run.py --config configs/ABSVR-Epsilon.yaml
+```
+
+These are paper-based implementations, not verified reproductions of Table 2. The default stop follows Eq. (34), as stated in the numerical experiments; `criterion: combined` selects Eq. (35).

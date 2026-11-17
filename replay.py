@@ -42,7 +42,8 @@ def _read_json_lines(path):
 
 
 def _verify_training_log(saved, reproduced, iteration):
-    for name in ("theta", "beta", "process_variance", "nugget"):
+    for name in ("theta", "beta", "process_variance", "nugget",
+                 "regularization_lambda", "epsilon", "response_scale"):
         saved_value = saved.get(name)
         reproduced_value = reproduced.get(name)
         if saved_value is None or reproduced_value is None:
@@ -122,6 +123,7 @@ def load_iteration_replay(run_data_dir, iteration):
         replay_model_config["optimize"] = False
     if "nugget" in training_log:
         replay_model_config["nugget"] = training_log["nugget"]
+    replay_model_config.update(training_log.get("replay_parameters", {}))
     model = create_metamodel(replay_model_config)
     model.fit(X_train, y_train)
     _verify_training_log(training_log, getattr(model, "training_log", {}), iteration)

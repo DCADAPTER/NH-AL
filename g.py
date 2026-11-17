@@ -94,6 +94,20 @@ class Problem:
             return (antiderivative(upper)-antiderivative(lower))/(2*half_width)
         return None
 
+class NormalLHSProblem(Problem):
+    """Same true g, with untruncated normal LHS populations (P32, Section 3.1.2)."""
+
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        if self.truncation_sigma is not None or math.isfinite(self.search_bound):
+            raise ValueError('NormalLHSProblem requires untruncated inputs and search_bound=null')
+
+    def sample(self, rng, n, search=False):
+        from scipy.special import ndtri
+        from scipy.stats import qmc
+        return ndtri(qmc.LatinHypercube(d=self.d, seed=rng.randrange(2**32)).random(n)).tolist()
+
+
 class Evaluator:
     def __init__(self, problem, output, replay=()):
         self.problem = problem

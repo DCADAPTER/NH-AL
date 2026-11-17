@@ -84,6 +84,7 @@ def repeat(cfg, mode, out, resume=False):
             else:
                 saved = folder/f'.{name}_replay.json'
                 replay = json.loads(saved.read_text(encoding='utf-8')) if saved.exists() else []
+                fast_source = None
                 if target.exists():
                     current = observations(target/'g_calls.jsonl')
                     for a, b in zip(replay, current):
@@ -92,9 +93,17 @@ def repeat(cfg, mode, out, resume=False):
                     replay = current if len(current) > len(replay) else replay
                     # Durable replay survives another interruption while rebuilding a prefix.
                     save_json(saved, replay)
-                    target.rename(folder/f'.{name}_interrupted_{uuid4().hex[:12]}')
+                    archived = target.rename(folder/f'.{name}_interrupted_{uuid4().hex[:12]}')
+                    if (pipeline.config['metamodel'].get('factory') ==
+                            'metamodels.bayesian_svr:BayesianSVR'):
+                        for candidate in [archived, *folder.glob(f'.{name}_interrupted_*')]:
+                            if ((candidate/'evaluation.jsonl').exists() and
+                                    (candidate/'selection.jsonl').exists() and
+                                    observations(candidate/'g_calls.jsonl') == replay):
+                                fast_source = candidate
+                                break
                 print(f'[run {i+1}/{count}] {name}; reuse {len(replay)} g calls', flush=True)
-                summary = pipeline.run(target, replay=replay)
+                summary = pipeline.run(target, replay=replay, resume_from=fast_source)
             summaries.append(dict(repetition=i+1, seed=pipeline.config['seed'],
                                   output=str(target), summary=summary))
         save_json(out/'results.json', summaries)
