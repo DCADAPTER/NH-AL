@@ -12,6 +12,7 @@ class Problem:
         self.d = int(cfg.get("dimension", 2))
         self.beta = float(cfg.get("beta", 2.5))
         self.k = float(cfg.get("k", 6.0))
+        self.threshold = float(cfg.get("threshold", 10.0))
         self.stochastic_response = self.kind == "stochastic_linear_uniform"
         self.latent_half_width = float(cfg.get("latent_half_width", 0.5))
         self.response_rng = random.Random(int(cfg.get("response_seed", 0)))
@@ -30,7 +31,7 @@ class Problem:
         if self.kind not in ("linear_normal", "four_branch", "rastrigin",
                              "stochastic_linear_uniform"):
             raise ValueError("Unknown problem: " + self.kind)
-        if self.kind in ("four_branch", "rastrigin") and self.d != 2:
+        if self.kind == "four_branch" and self.d != 2:
             raise ValueError(f"{self.kind} requires dimension=2")
         if self.stochastic_response and (
                 not math.isfinite(self.latent_half_width) or self.latent_half_width <= 0):
@@ -73,7 +74,7 @@ class Problem:
                 -self.latent_half_width, self.latent_half_width)
             return self.beta - sum(x) / math.sqrt(self.d) + latent
         if self.kind == "rastrigin":
-            return 10 - sum(v*v - 5*math.cos(2*math.pi*v) for v in x)
+            return self.threshold - sum(v*v - 5*math.cos(2*math.pi*v) for v in x)
         a, b = x
         return min(3 + .1*(a-b)**2 - (a+b)/math.sqrt(2),
                    3 + .1*(a-b)**2 + (a+b)/math.sqrt(2),

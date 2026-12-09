@@ -25,9 +25,13 @@ class UAcquisition:
         import numpy as np
         if callable(getattr(self.model, "predict_moments", None)) and type(self).score is UAcquisition.score:
             mu, variance = self.model.predict_moments(X)
-            self.score_points += len(X)
-            return np.abs(mu)/np.sqrt(variance)
+            return self.score_from_moments(mu, variance)
         return np.asarray([self.score(x) for x in X])
+
+    def score_from_moments(self, mean, variance):
+        import numpy as np
+        self.score_points += len(mean)
+        return np.abs(mean)/np.sqrt(variance)
 
     def energy(self, x):
         self.energy_points += 1
@@ -95,9 +99,12 @@ class EFFAcquisition:
         import numpy as np
         if callable(getattr(self.model, "predict_moments", None)):
             mean, variance = self.model.predict_moments(X)
-            self.score_points += len(X)
-            return self._terms(mean, variance)[0]
+            return self.score_from_moments(mean, variance)
         return np.asarray([self.score(x) for x in X])
+
+    def score_from_moments(self, mean, variance):
+        self.score_points += len(mean)
+        return self._terms(mean, variance)[0]
 
     def energy(self, x):
         self.energy_points += 1
@@ -549,6 +556,10 @@ def accept_refinement(x_ref, score_ref, candidates, acquisition, valid):
 class BatchedPoolSelector(PoolSelector):
     """Same min/max and distance policy as PoolSelector, for large MC populations."""
     def select(self, candidates, acquisition, X, problem):
+        point, score, _ = self.select_with_index(candidates, acquisition, X, problem)
+        return point, score
+
+    def select_with_index(self, candidates, acquisition, X, problem):
         import numpy as np
         from scipy.spatial import cKDTree
         points = np.asarray(candidates, dtype=float)
@@ -557,14 +568,16 @@ class BatchedPoolSelector(PoolSelector):
             distances, _ = cKDTree(X).query(points)
             valid &= distances > self.min_distance
         eligible = points[valid]
+        eligible_indices = np.flatnonzero(valid)
         if not len(eligible):
             raise RuntimeError("No eligible candidate; not convergence")
         score_many = getattr(acquisition, "score_many", None)
         scores = score_many(eligible) if callable(score_many) else np.asarray([acquisition.score(x) for x in eligible])
         if not np.isfinite(scores).all():
             raise ValueError("Acquisition scores must be finite")
-        index = np.argmin(scores) if acquisition.direction == "min" else np.argmax(scores)
-        return eligible[index].tolist(), float(scores[index])
+        selected = np.argmin(scores) if acquisition.direction == "min" else np.argmax(scores)
+        return (eligible[selected].tolist(), float(scores[selected]),
+                int(eligible_indices[selected]))
 
 
 class WeightedKMedoidsBatchSelector(PoolSelector):

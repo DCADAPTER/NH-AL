@@ -1,0 +1,27 @@
+발견한 반복 5개 중 완료된 paired 반복 5개.
+워크플로우: AK-MCS-EFF-Rastrigin_100-additive; 모델: {'factory': 'metamodels.ordinary_kriging:OrdinaryKriging', 'kernel': 'additive_gaussian', 'theta': 20.0, 'theta_bounds': [0.1, 200.0], 'nugget': 1e-06, 'optimize': True, 'optimizer': 'lbfgsb', 'optimizer_restarts': 0, 'optimizer_maxiter': 20, 'optimize_interval': 10, 'device': 'auto', 'batch_size': 8192, 'dim_chunk': 10, 'seed': 20261015}
+비교 체크포인트 및 paired 반복 수:
+  50 calls: 5/5 pairs
+  100 calls: 5/5 pairs
+  150 calls: 5/5 pairs
+  200 calls: 5/5 pairs
+  250 calls: 5/5 pairs
+  300 calls: 5/5 pairs
+  350 calls: 5/5 pairs
+  400 calls: 5/5 pairs
+  450 calls: 5/5 pairs
+  500 calls: 5/5 pairs
+  550 calls: 5/5 pairs
+  600 calls: 5/5 pairs
+전체 반복이 공유하는 평가용 g: 1,060,000 calls; 40.20s
+rep_001: evaluated 24 snapshots
+rep_002: evaluated 24 snapshots
+rep_003: evaluated 24 snapshots
+rep_004: evaluated 24 snapshots
+rep_005: evaluated 24 snapshots
+최대 분석 가능 호출 수: 600 true calls; paired n=5/5
+완료: 5 paired 반복 × 12 공통 호출 시점. 결과: C:\Users\user\Desktop\LAB\NH-AL\NH-AL\artifacts\analyze\AK-MCS-EFF-Rastrigin100
+Pf relative error / identical test: NH−Ref 평균=14.9106 pp; NH 승/무/패=2/0/3
+Failure-region error: NH−Ref 평균=6.0837 pp; NH 승/무/패=0/0/5
+Missed failures (FNR): NH−Ref 평균=-10.9120 pp; NH 승/무/패=5/0/0
+실제 오류를 우선 해석하고, 제공되는 경우에만 평균 Phi(-U)를 Gaussian 가정하의 모델 내부 진단으로 사용하세요.

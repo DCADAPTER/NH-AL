@@ -1,4 +1,4 @@
-﻿"""Independent Kriging equations, gradients and paired initial-design replay."""
+"""Independent Kriging equations, gradients and paired initial-design replay."""
 import contextlib
 import io
 import json
@@ -23,7 +23,22 @@ class RastriginTests(unittest.TestCase):
         self.assertAlmostEqual(p.g([.5, .5]), -.5)
         self.assertAlmostEqual(p.g([1, 1]), 18)
         with self.assertRaises(ValueError):
-            Problem({'type': 'rastrigin', 'dimension': 3})
+            Problem({'type': 'four_branch', 'dimension': 3})
+
+    def test_100d_config_changes_only_problem_and_theta_dimension(self):
+        cfg = read_config(ROOT/'configs/AK-MCS-EFF-Rastrigin_100.yaml')
+        self.assertEqual(cfg['problem']['dimension'], 100)
+        self.assertEqual(cfg['problem']['threshold'], 150)
+        model = OrdinaryKriging(cfg['metamodel'])
+        p = Problem(cfg['problem'])
+        model.validate_problem(p)
+        self.assertEqual(model.kernel, 'additive')
+        self.assertTrue(model.isotropic)
+        self.assertTrue(np.all(np.broadcast_to(model.theta0, (100,)) == 15.0))
+        self.assertAlmostEqual(p.g([0.0]*100), 650.0)
+        self.assertAlmostEqual(p.g([0.5]*100), -375.0)
+        x = np.random.default_rng(19).normal(size=100)
+        self.assertAlmostEqual(p.g(x), 150-np.sum(x*x-5*np.cos(2*np.pi*x)))
 
     def test_ordinary_kriging_blup_and_input_derivatives(self):
         rng = np.random.default_rng(6)

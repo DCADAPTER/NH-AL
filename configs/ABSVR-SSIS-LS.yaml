@@ -2,7 +2,7 @@
 # P33 uses epsilon-squared BSVR, has no Rastrigin experiment, and averages 10 runs.
 seed: 20261113
 repetitions: 100
-output: runs/ABSVR-SSIS-LS
+output: runs/ABSVR-SSIS-LS-budget
 reference:
   id: P33
   doi: 10.1016/j.cma.2025.118606
@@ -35,6 +35,7 @@ acquisition:
   reward_sample_size: 2000 # Speed cap for pseudo-refit reward evaluation
 stop:
   factory: stop.SSIS:Stop
+  budget_only: true
   intermediate_tolerance: 0.05 # Implementation choice; P33 leaves epsilon_tol1 unspecified
   strict_error: 0.001      # P33 epsilon_tol2
   stable_change: 0.005    # P33 epsilon_tol3

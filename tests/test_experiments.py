@@ -112,3 +112,102 @@ class ExperimentTests(unittest.TestCase):
         second = repetition_config(cfg, 1)
         self.assertEqual(first["problem"]["response_seed"], 91)
         self.assertEqual(second["problem"]["response_seed"], 100091)
+
+    def test_completed_absvr_can_extend_to_budget_in_new_directory(self):
+        cfg = read_config(ROOT/'configs/ABSVR-LS.yaml')
+        cfg['repetitions'] = 1
+        cfg['initial_design'].update(restarts=1, iterations=5)
+        cfg['sampling']['pool_size'] = 32
+        cfg['evaluation'].update(integration_size=32, max_true_calls=12)
+        cfg['metamodel']['optimize'] = False
+        old = json.loads(json.dumps(cfg))
+        old['evaluation']['stop'].pop('budget_only')
+        old['evaluation']['stop']['epsilon2'] = 100.
+        cfg['evaluation']['stop']['epsilon2'] = 100.
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            source, target = Path(tmp)/'old', Path(tmp)/'budget'
+            repeat(old, 'reference', source)
+            source_calls = (source/'rep_001/reference/g_calls.jsonl').read_bytes()
+            results = repeat(cfg, 'reference', target, source=source)
+            self.assertEqual(results[0]['summary']['n_true_calls'], 12)
+            self.assertEqual(results[0]['summary']['final']['stop_reason'], 'budget_exhausted')
+            self.assertEqual((source/'rep_001/reference/g_calls.jsonl').read_bytes(), source_calls)
+            self.assertEqual(len(observations(target/'rep_001/reference/g_calls.jsonl')), 12)
+            repeat(cfg, 'reference', target, resume=True, source=source)
+
+    def test_completed_absvr_checkpoint_fast_resumes_in_new_directory(self):
+        cfg = read_config(ROOT/'configs/ABSVR-LS.yaml')
+        cfg['repetitions'] = 1
+        cfg['initial_design'].update(restarts=1, iterations=5)
+        cfg['sampling']['pool_size'] = 32
+        cfg['evaluation'].update(integration_size=32, max_true_calls=12)
+        cfg['evaluation']['stop']['epsilon2'] = 1e-12
+        cfg['metamodel']['optimize'] = False
+        old = json.loads(json.dumps(cfg))
+        old['evaluation']['stop'].pop('budget_only')
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            source, target = Path(tmp)/'old', Path(tmp)/'budget'
+            repeat(old, 'reference', source)
+            result = repeat(cfg, 'reference', target, source=source)
+            self.assertEqual(result[0]['summary']['fast_resumed_true_calls'], 12)
+            self.assertEqual(result[0]['summary']['n_true_calls'], 12)
+
+    def test_interrupted_absvr_fast_resumes_when_output_changes_or_target_missing(self):
+        cfg = read_config(ROOT/'configs/ABSVR-LS.yaml')
+        cfg['repetitions'] = 1
+        cfg['output'] = 'runs/original-dir'
+        cfg['initial_design'].update(restarts=1, iterations=5)
+        cfg['sampling']['pool_size'] = 32
+        cfg['evaluation'].update(integration_size=32, max_true_calls=12)
+        cfg['evaluation']['stop']['epsilon2'] = 1e-12
+        cfg['metamodel']['optimize'] = False
+        from metamodels.bayesian_svr import BayesianSVR
+        original = BayesianSVR.fit
+        def interrupt_at_eleven(model, X, Y):
+            if len(X) == 11:
+                raise RuntimeError('simulated interruption')
+            return original(model, X, Y)
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = Path(tmp)/'absvr'
+            with patch.object(BayesianSVR, 'fit', interrupt_at_eleven), self.assertRaises(RuntimeError):
+                repeat(cfg, 'reference', out)
+            # Change cfg['output'] (allowed on resume) and simulate an archived target with missing active dir.
+            cfg['output'] = 'runs/different-dir'
+            rep_dir = out/'rep_001'
+            (rep_dir/'reference').rename(rep_dir/'.reference_interrupted_manual')
+            rows = observations(rep_dir/'.reference_interrupted_manual/g_calls.jsonl')
+            (rep_dir/'.reference_replay.json').write_text(json.dumps(rows), encoding='utf-8')
+            result = repeat(cfg, 'reference', out, resume=True)
+            self.assertEqual(result[0]['summary']['fast_resumed_true_calls'], 11)
+            self.assertEqual(result[0]['summary']['n_true_calls'], 12)
+
+    def test_completed_paired_absvr_epsilon_final_fast_resumes_into_budget_run(self):
+        cfg = read_config(ROOT/'configs/ABSVR-Epsilon-final.yaml')
+        cfg['repetitions'] = 1
+        cfg['initial_design'].update(restarts=1, iterations=5)
+        cfg['sampling']['pool_size'] = 32
+        cfg['evaluation'].update(integration_size=32, max_true_calls=13)
+        cfg['metamodel']['optimize'] = False
+        cfg['nh'].update(steps=1, max_paths=1, max_depth=0)
+        old = json.loads(json.dumps(cfg))
+        old['evaluation']['stop'].pop('budget_only')
+        from stop.ABSVR import Stop as ABSVRStop
+        orig_eval = ABSVRStop.evaluate
+        def stop_at_eleven(self, model, acquisition, population, metrics, moments=None):
+            res = orig_eval(self, model, acquisition, population, metrics, moments=moments)
+            if not self.budget_only and len(model.X) >= 11:
+                res.update(learning_converged=True, converged=True, stop=True, stop_reason='converged_absvr_ci')
+            return res
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            source, target = Path(tmp)/'old', Path(tmp)/'budget'
+            with patch.object(ABSVRStop, 'evaluate', stop_at_eleven):
+                repeat(old, 'paired', source)
+                results = repeat(cfg, 'paired', target, source=source)
+            for row, mode in zip(results, ('reference', 'nh')):
+                src_calls = observations(source/'rep_001'/mode/'g_calls.jsonl')
+                dst_calls = observations(target/'rep_001'/mode/'g_calls.jsonl')
+                self.assertEqual(len(src_calls), 11)
+                self.assertEqual(row['summary']['n_true_calls'], 13)
+                self.assertEqual(row['summary']['final']['stop_reason'], 'budget_exhausted')
+                self.assertEqual(row['summary']['fast_resumed_true_calls'], 11)
+                self.assertEqual(dst_calls[:11], src_calls)

@@ -12,15 +12,13 @@ import numpy as np
 
 from g import Evaluator, Problem
 from adaptive_ssis import SSISLearningFunction
-from experiments import observations, repetition_config, save_json
+from experiments import budget_extension, longer_observations, observations, repetition_config, resume_compatible, save_json
 from initial_design import initial_design
 from metamodels import create_metamodel
 from pipeline import factory, read_config
 
 
 def validate(cfg):
-    if cfg['problem']['dimension'] > 10:
-        raise ValueError('SSIS adapter supports d<=10; P33 FORM reduction is not implemented')
     if cfg['problem'].get('truncation_sigma') is not None or cfg['problem'].get('search_bound') is not None:
         raise ValueError('SSIS needs an untruncated standard-normal problem')
     model_cfg = cfg['metamodel']
@@ -42,17 +40,18 @@ def validate(cfg):
 
 
 def _fast_resume_rows(source, cfg, replay, mode):
-    """A completed level-one selection is enough to restore SSIS reference state."""
-    if mode != 'reference':
+    """A completed level-one selection is enough to restore SSIS state."""
+    if mode not in ('reference', 'nh'):
         return None
     try:
         source = Path(source)
         previous = json.loads((source/'effective_config.json').read_text(encoding='utf-8'))
         current = dict(cfg)
-        for key in ('output', 'repetitions', 'nh'):
+        ignore = ('output', 'repetitions', 'nh') if mode == 'reference' else ('output', 'repetitions')
+        for key in ignore:
             previous.pop(key, None)
             current.pop(key, None)
-        if previous != current:
+        if not resume_compatible(previous, current) and not budget_extension(previous, current):
             return None
         calls = observations(source/'g_calls.jsonl')
         if calls != list(replay):
@@ -61,9 +60,12 @@ def _fast_resume_rows(source, cfg, replay, mode):
                       (source/'selection.jsonl').read_text(encoding='utf-8').splitlines()]
         evaluations = [json.loads(line) for line in
                        (source/'evaluation.jsonl').read_text(encoding='utf-8').splitlines()]
+        if evaluations and evaluations[-1]['phase'] == 'final_is':
+            evaluations.pop()
         n_initial = int(cfg['initial_design']['size'])
         if (len(calls) != n_initial+len(selections) or not selections or
                 len(evaluations) not in (len(selections), len(selections)+1) or
+                any(row.get('mode', 'reference') != mode for row in selections) or
                 any(row['level'] != 1 for row in selections+evaluations) or
                 any(row['phase'] != 'learning' for row in evaluations) or
                 selections[-1]['n_true_calls'] != len(calls)):
@@ -85,6 +87,7 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
         out.mkdir(parents=True, exist_ok=False)
     else:
         shutil.copytree(resume_from, out)
+        (out/'summary.json').unlink(missing_ok=True)
     (out/'effective_config.json').write_text(json.dumps(cfg, indent=2), encoding='utf-8')
     seed = int(cfg['seed'])
     rng = np.random.default_rng(seed)
@@ -101,9 +104,8 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
         oracle.cache = {tuple(row['x']): row['y'] for row in calls}
         oracle.n_calls = len(calls)
         oracle.total_seconds = sum(row['seconds'] for row in calls)
-        if len(evaluations) > len(selections):
-            (out/'evaluation.jsonl').write_text(
-                ''.join(json.dumps(row)+'\n' for row in evaluations[:-1]), encoding='utf-8')
+        (out/'evaluation.jsonl').write_text(
+            ''.join(json.dumps(row)+'\n' for row in evaluations[:len(selections)]), encoding='utf-8')
     # Match the independent adaptive pool RNG stream in the common pipeline.
     candidates = np.asarray(problem.sample(random.Random(seed+55), cfg['sampling']['level_size']))
     model = create_metamodel(cfg['metamodel'])
@@ -121,6 +123,8 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
     total_selection_seconds = 0.
     if saved is not None:
         iteration = len(selections)
+        if mode == 'nh':
+            nh_rng = random.Random(seed+77+iteration)
         history = evaluations[:iteration]
         total_fit_seconds = sum(row['fit_seconds'] for row in history)
         total_evaluation_seconds = sum(row['evaluation_seconds'] for row in history)
@@ -143,7 +147,7 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
         total_fit_seconds += fit_seconds
         evaluation_start = time.perf_counter()
         mean, variance = model.predict_moments(candidates)
-        threshold = float(np.quantile(mean, p0))
+        threshold = max(0.0, float(np.quantile(mean, p0)))
         status = stopper.evaluate(threshold, mean, variance)
         evaluation_seconds = time.perf_counter()-evaluation_start
         total_evaluation_seconds += evaluation_seconds
@@ -216,8 +220,11 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
     mean = model.predict_moments(candidates)[0]
     failures = candidates[mean <= 0]
     is_start = time.perf_counter()
-    estimate = (sampler.importance(model, failures, rng)
-                if len(failures) >= 3 else None)
+    try:
+        estimate = (sampler.importance(model, failures, rng)
+                    if len(failures) >= 3 else None)
+    except Exception:
+        estimate = None
     is_seconds = time.perf_counter()-is_start
     final_row = {'phase': 'final_is', 'iteration': iteration, 'level': level,
                  'n_true_calls': oracle.n_calls, 'population_size': len(candidates),
@@ -226,7 +233,7 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
                  'pf_surrogate': estimate['pf'] if estimate else None,
                  'pf_estimator': 'subset_assisted_importance_sampling',
                  'is_estimate': estimate, 'is_seconds': is_seconds,
-                 'is_status': 'estimated' if estimate else 'insufficient_failure_samples',
+                 'is_status': 'estimated' if estimate else ('insufficient_failure_samples' if len(failures) < 3 else 'importance_sampling_failed'),
                  'fit_seconds': final_fit_seconds, 'model_snapshot': model.snapshot,
                  'model_capabilities': sorted(model.capabilities),
                  'training_log': dict(model.training_log),
@@ -257,6 +264,7 @@ def main(argv=None):
     parser.add_argument('--output')
     parser.add_argument('--mode', choices=('reference', 'nh', 'paired'), default='reference')
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--resume-from')
     parser.add_argument('--check-config', action='store_true')
     args = parser.parse_args(argv)
     cfg = read_config(args.config)
@@ -278,9 +286,18 @@ def main(argv=None):
     baseline.pop('output', None)
     baseline['mode'] = args.mode
     manifest = root/'experiment.json'
+    source = Path(args.resume_from) if args.resume_from else None
+    if source is not None:
+        if source.resolve() == root.resolve():
+            raise ValueError('Resume source and output must differ')
+        old_manifest = source/'experiment.json'
+        if not old_manifest.exists() or not budget_extension(
+                json.loads(old_manifest.read_text(encoding='utf-8')), baseline):
+            raise ValueError('Resume source is not the matching pre-budget experiment')
     if root.exists() and not args.resume:
         raise FileExistsError(f'Output exists: {root}; use --resume')
-    if manifest.exists() and json.loads(manifest.read_text(encoding='utf-8')) != baseline:
+    if manifest.exists() and not resume_compatible(
+            json.loads(manifest.read_text(encoding='utf-8')), baseline):
         raise ValueError('Resume configuration differs; only repetitions/output may change')
     if root.exists() and args.resume and not manifest.exists():
         # Adopt the original flat rep_NNN layout without discarding its observations.
@@ -294,7 +311,7 @@ def main(argv=None):
             for key in ('output', 'repetitions', 'nh'):
                 old.pop(key, None)
                 current.pop(key, None)
-            if old != current:
+            if not resume_compatible(old, current):
                 raise ValueError(f'Existing SSIS repetition differs from current config: {folder}')
             target = folder/'reference'
             target.mkdir(exist_ok=False)
@@ -317,16 +334,19 @@ def main(argv=None):
             else:
                 saved = folder/f'.{mode}_replay.json'
                 replay = json.loads(saved.read_text(encoding='utf-8')) if saved.exists() else []
+                source_run = source/f'rep_{i+1:03d}'/mode if source is not None else None
+                source_rows = observations(source_run/'g_calls.jsonl') if source_run is not None else []
+                replay = longer_observations(replay, source_rows)
                 if target.exists():
                     current = observations(target/'g_calls.jsonl')
-                    for a, b in zip(replay, current):
-                        if any(a[k] != b[k] for k in ('x', 'y', 'iteration', 'role')):
-                            raise ValueError(f'Conflicting resume observations: {target}')
-                    replay = current if len(current) > len(replay) else replay
+                    replay = longer_observations(replay, current)
                     save_json(saved, replay)
                     target.rename(folder/f'.{mode}_interrupted_{uuid4().hex[:12]}')
                 fast_source = next((candidate for candidate in folder.glob(f'.{mode}_interrupted_*')
                                     if _fast_resume_rows(candidate, one, replay, mode) is not None), None)
+                if (fast_source is None and source_run is not None and replay == source_rows and
+                        _fast_resume_rows(source_run, one, replay, mode) is not None):
+                    fast_source = source_run
                 print(f'[run {i+1}/{count}] {mode}; reuse {len(replay)} g calls', flush=True)
                 result = run_one(one, target, mode=mode, replay=replay, resume_from=fast_source)
             results.append({'repetition': i+1, 'seed': one['seed'],

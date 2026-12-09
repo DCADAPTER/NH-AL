@@ -3,7 +3,7 @@
 seed: 20261015
 profile: metamodel_demo
 repetitions: 100
-output: runs/ABSVR-SSIS-Epsilon
+# output: runs/ABSVR-SSIS-Epsilon-budget
 reference:
   id: P33
   doi: 10.1016/j.cma.2025.118606
@@ -39,6 +39,7 @@ acquisition:
   reward_sample_size: 2000
 stop:
   factory: stop.SSIS:Stop
+  # budget_only: false
   intermediate_tolerance: 0.05
   strict_error: 0.001
   stable_change: 0.005

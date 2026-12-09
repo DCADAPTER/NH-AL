@@ -14,7 +14,7 @@ from metamodels import create_metamodel
 from metamodels.contracts import CompatibilityError, Prediction
 
 
-NOTEBOOK = Path(os.environ.get('ANALYZE_NOTEBOOK', Path(__file__).resolve().parents[1] / 'Analyze.ipynb'))
+NOTEBOOK = Path(os.environ.get('ANALYZE_NOTEBOOK', Path(__file__).resolve().parents[1] / 'notebooks' / 'Analyze.ipynb'))
 namespace = dict(np=np, ndtr=ndtr, importlib=importlib, random=random,
                  create_metamodel=create_metamodel, CompatibilityError=CompatibilityError)
 notebook = json.loads(NOTEBOOK.read_text(encoding='utf-8'))

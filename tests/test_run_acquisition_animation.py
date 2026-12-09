@@ -1,5 +1,6 @@
 """Tests for true-field and run-driven acquisition animation data."""
 import json
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ from metamodels import create_metamodel
 from run_acquisition_animation import (
     iter_run_acquisition_frames,
     render_run_acquisition_animation,
+    render_run_acquisition_videos,
     true_field_grid,
 )
 
@@ -146,6 +148,20 @@ class RunAcquisitionAnimationTests(unittest.TestCase):
             )
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 1000)
+            self.assertNotIn("data:image/png;base64", output.read_text(encoding="utf-8"))
+            self.assertEqual(len(list((run_dir / "acquisition_animation_frames").glob("*.png"))), 1)
+
+    @unittest.skipUnless(importlib.util.find_spec("imageio_ffmpeg"), "MP4 encoder unavailable")
+    def test_separate_mp4_videos(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            run_dir = Path(temp_dir)
+            self._write_citation_bnn_run(run_dir)
+            videos = render_run_acquisition_videos(run_dir, grid_size=12, interval_ms=100)
+            self.assertEqual(set(videos), {"acquisition", "surrogate_mean"})
+            for video in videos.values():
+                self.assertTrue(video.is_file())
+                self.assertGreater(video.stat().st_size, 1000)
+                self.assertEqual(video.read_bytes()[4:8], b"ftyp")
 
 
 if __name__ == "__main__":

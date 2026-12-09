@@ -29,6 +29,40 @@ class LinearSurrogate:
 
 
 class SSISTests(unittest.TestCase):
+    def test_budget_only_keeps_final_level_running(self):
+        stopper = Stop({'budget_only': True, 'strict_error': 100.})
+        final = stopper.evaluate(-1., np.array([-1., 1.]), np.array([.01, .01]))
+        self.assertFalse(final['stop'])
+        self.assertEqual(final['reason'], 'continue')
+        stopper.prediction_errors = [0., 0., 0.]
+        intermediate = stopper.evaluate(1., np.array([0., 2.]), np.array([.01, .01]))
+        self.assertTrue(intermediate['stop'])
+
+    def test_completed_ssis_source_extends_into_budget_run(self):
+        cfg = read_config('configs/ABSVR-SSIS-LS.yaml')
+        cfg['repetitions'] = 1
+        cfg['sampling'].update(level_size=1000, p0=.01, is_size=100, kde_centers=30)
+        cfg['metamodel']['optimize'] = False
+        cfg['max_true_calls'] = 13
+        cfg['acquisition']['reward_sample_size'] = 50
+        old = json.loads(json.dumps(cfg))
+        old['stop'].pop('budget_only')
+        with tempfile.TemporaryDirectory(dir='.') as directory, contextlib.redirect_stdout(io.StringIO()):
+            source, target = Path(directory)/'old', Path(directory)/'budget'
+            old_path, new_path = Path(directory)/'old.json', Path(directory)/'new.json'
+            old_path.write_text(json.dumps(old), encoding='utf-8')
+            new_path.write_text(json.dumps(cfg), encoding='utf-8')
+            main_ssis(['--config', str(old_path), '--output', str(source), '--mode', 'reference'])
+            original = (source/'rep_001/reference/g_calls.jsonl').read_bytes()
+            main_ssis(['--config', str(new_path), '--output', str(target),
+                       '--mode', 'reference', '--resume-from', str(source)])
+            summary = json.loads((target/'rep_001/reference/summary.json').read_text())
+            self.assertEqual(summary['n_true_calls'], 13)
+            self.assertEqual(summary['stop_reason'], 'max_true_calls')
+            self.assertEqual(summary['fast_resumed_true_calls'], len(observations(
+                source/'rep_001/reference/g_calls.jsonl')))
+            self.assertEqual((source/'rep_001/reference/g_calls.jsonl').read_bytes(), original)
+
     def test_pseudo_kkt_failure_uses_boundary_candidate_and_records_it(self):
         class Trained:
             cfg = {'loss': 'epsilon_squared'}
@@ -266,6 +300,76 @@ class SSISTests(unittest.TestCase):
             self.assertEqual(
                 [(row['x'], row['y']) for row in observations(clean/'g_calls.jsonl')],
                 [(row['x'], row['y']) for row in observations(resumed/'g_calls.jsonl')])
+
+    def test_negative_quantile_threshold_is_clamped_to_zero_for_selection_and_nh(self):
+        cfg = read_config('configs/ABSVR-SSIS-Epsilon-fixed.yaml')
+        cfg['problem'].update(type='linear_normal', beta=0.5)
+        cfg['sampling'].update(level_size=1000, p0=.05, is_size=100, kde_centers=30)
+        cfg['metamodel']['optimize'] = False
+        cfg['max_true_calls'] = 12
+        cfg['acquisition']['reward_sample_size'] = 50
+        cfg['nh'].update(steps=1, max_paths=1, max_depth=0)
+        seen_select_thresholds = []
+        seen_nh_thresholds = []
+        raw_quantiles = []
+        original_select = ErrorPortfolio.select
+        from adaptive_ssis import SSISLearningFunction as OrigLF
+
+        def spy_select(self, model, X, Y, candidates, mean, variance, threshold, rng):
+            raw_quantiles.append(float(np.quantile(mean, cfg['sampling']['p0'])))
+            seen_select_thresholds.append(threshold)
+            return original_select(self, model, X, Y, candidates, mean, variance, threshold, rng)
+
+        def spy_lf(model, name, threshold):
+            seen_nh_thresholds.append(threshold)
+            return OrigLF(model, name, threshold)
+
+        with tempfile.TemporaryDirectory(dir='.') as directory:
+            run_dir = Path(directory)/'nh_clamped'
+            with patch.object(ErrorPortfolio, 'select', spy_select), \
+                 patch('run_ssis.SSISLearningFunction', spy_lf):
+                run_one(cfg, run_dir, mode='nh')
+            rows = [json.loads(line) for line in (run_dir/'evaluation.jsonl').read_text().splitlines()]
+            learning_thresholds = [r['threshold'] for r in rows if r['phase'] == 'learning']
+            self.assertTrue(any(q < 0.0 for q in raw_quantiles))
+            self.assertTrue(learning_thresholds and all(t >= 0.0 for t in learning_thresholds))
+            self.assertEqual(seen_select_thresholds, [max(0.0, q) for q in raw_quantiles])
+            self.assertEqual(seen_nh_thresholds, [max(0.0, q) for q in raw_quantiles])
+
+    def test_completed_paired_ssis_source_fast_resumes_both_modes_into_budget_run(self):
+        cfg = read_config('configs/ABSVR-SSIS-Epsilon-final.yaml')
+        cfg['repetitions'] = 1
+        cfg['sampling'].update(level_size=1000, p0=.01, is_size=100, kde_centers=30)
+        cfg['metamodel']['optimize'] = False
+        cfg['max_true_calls'] = 14
+        cfg['acquisition']['reward_sample_size'] = 50
+        cfg['nh'].update(steps=1, max_paths=1, max_depth=0)
+        old = json.loads(json.dumps(cfg))
+        old['stop'].pop('budget_only')
+        with tempfile.TemporaryDirectory(dir='.') as directory, contextlib.redirect_stdout(io.StringIO()):
+            source, target = Path(directory)/'old', Path(directory)/'budget'
+            old_path, new_path = Path(directory)/'old.json', Path(directory)/'new.json'
+            old_path.write_text(json.dumps(old), encoding='utf-8')
+            new_path.write_text(json.dumps(cfg), encoding='utf-8')
+            orig_eval = Stop.evaluate
+            def stop_after_one(self, threshold, mean, variance):
+                res = orig_eval(self, threshold, mean, variance)
+                if not self.budget_only and len(self.probabilities) >= 2:
+                    res.update(stop=True, reason='stable_error')
+                return res
+            with patch.object(Stop, 'evaluate', stop_after_one):
+                main_ssis(['--config', str(old_path), '--output', str(source), '--mode', 'paired'])
+                main_ssis(['--config', str(new_path), '--output', str(target),
+                           '--mode', 'paired', '--resume-from', str(source)])
+            for mode in ('reference', 'nh'):
+                src_calls = observations(source/'rep_001'/mode/'g_calls.jsonl')
+                dst_calls = observations(target/'rep_001'/mode/'g_calls.jsonl')
+                summary = json.loads((target/'rep_001'/mode/'summary.json').read_text(encoding='utf-8'))
+                self.assertEqual(len(src_calls), 11)
+                self.assertEqual(summary['n_true_calls'], 14)
+                self.assertEqual(summary['stop_reason'], 'max_true_calls')
+                self.assertEqual(summary['fast_resumed_true_calls'], 11)
+                self.assertEqual(dst_calls[:11], src_calls)
 
 
 if __name__ == '__main__':

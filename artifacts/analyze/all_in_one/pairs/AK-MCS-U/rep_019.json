@@ -1,0 +1,111 @@
+{
+  "signature": {
+    "cache_version": 4,
+    "truth": {
+      "experiment": "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\runs\\AK-MCS-U",
+      "problem": {
+        "factory": "g:Problem",
+        "type": "rastrigin",
+        "dimension": 2,
+        "search_bound": null
+      },
+      "test_seed": 2026101801,
+      "reference_seed": 2026101802,
+      "n_test": 60000,
+      "n_reference": 1000000,
+      "test_failures": 4399,
+      "reference_failures": 72647,
+      "pf_test_true": 0.07331666666666667,
+      "pf_reference": 0.072647,
+      "reference_mc_95_wilson": [
+        0.0721399192055428,
+        0.07315736409974732
+      ],
+      "checkpoints": [
+        10,
+        50,
+        100,
+        150,
+        200,
+        250,
+        300,
+        350,
+        400,
+        450,
+        500,
+        550,
+        600
+      ],
+      "numpy": "2.5.4",
+      "scipy": "1.18.1",
+      "prediction_rule": "mean <= 0, otherwise decision_function <= 0; common sign-classifier Pf",
+      "code_hashes": {
+        "C:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\g.py": "be8118b190fa007150535899d1dea1fc0e0f806edcaaa1c00d169a4d9bbd43d1",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\__init__.py": "be19e6d6e4298d6b64c4e2af233bcadacffe0d9aa39c6193e1e49a99c0d5ecf0",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\base.py": "9213664948aeb5ac4b75ff4659895c33e098f141a42d6b79746e94ec0aeedc1c",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\bayesian_svr.py": "d770f124981fa06e87523826cf01e20d033268a212961da382e43db39b946d59",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\bnn.py": "cb203882cf88503333c6b9b8c5236dd13509c327926d0d72292a17c83c6df965",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\bnn_citation.py": "d19fac9df28111e1990216d40cec4c681a6ef9bb106b8b8b73b62dcfba3de2e2",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\contracts.py": "83ebd4b72aef779b54482921df9a801bd4598d1f3c9ab71da25b9bed8f18bcd9",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\gp.py": "ca9e301f0aa78c2912e46b9b03db598d30345affbdde0bbaea477997aaa3f7b9",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\ordinary_kriging.py": "3131ac6703b348fe744d3d343ad76313c6440314c6261438082e282cb5f6a8a6",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\pce.py": "b0f17919ca585ba5998a4eb21e0cad319a0d88fdf3e7e3ed489a4a862227d487",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\registry.py": "a889c5e8b555e0d0763706c42fa5af6ff529298ab818d4864c9650fb650854c8",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\spce.py": "9c316dda8b7b27c143d86739276bc43073e7298a5270e3a74efcb5727560ff84",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\svm.py": "924929e0d89fd95e9520e1a5e59bf7cc2c5c301fb4466c6bc7bf6355ca970220"
+      }
+    },
+    "runs": {
+      "reference": {
+        "effective_config.json": "5d857ae832bd109d7abfd5c8eae7937768dfcc852b9d14684d218840bcd4d6be",
+        "evaluation.jsonl": "e5f3e305c69414966456742622a3aa5cd526a5d243897f1ace39c2ec8e7098c7",
+        "g_calls.jsonl": "1f25c428d0eb58a730a48f3e16b7352e089de92fc5409c2c7357cf6d9ff738a9",
+        "initial_design.json": "b38213d61fee11d8e73fe9bcc9d1ab39e8231c1cff21066ff40b185dd5406df0"
+      },
+      "nh": {
+        "effective_config.json": "bc0e0fd5908029a35767a3b439be927f082fdb3f58a17b5c7722a2620af92959",
+        "evaluation.jsonl": "ecb55f31b455661ffe0f22db0079d40a7f7cc37db493e929b93a82b39ebdebbf",
+        "g_calls.jsonl": "a095935c38c4ca02626e57f4234e4ff7957e65a7d4d31518db163a69896635f6",
+        "initial_design.json": "b38213d61fee11d8e73fe9bcc9d1ab39e8231c1cff21066ff40b185dd5406df0"
+      }
+    }
+  },
+  "metrics": [
+    {
+      "false_negative_count": 4399,
+      "false_positive_count": 0,
+      "pf_test_prediction": 0.0,
+      "pf_signed_error_same_set": -0.07331666666666667,
+      "pf_relative_error_same_set": 1.0,
+      "region_error": 0.07331666666666667,
+      "region_error_relative_to_failure": 1.0,
+      "failure_miss_rate": 1.0,
+      "false_alarm_rate": 0.0,
+      "repetition": "rep_019",
+      "mode": "reference",
+      "seed": 22061015,
+      "n_true_calls": 10,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 1.0,
+      "mean_misclassification_probability": 0.0003428528872288864
+    },
+    {
+      "false_negative_count": 4399,
+      "false_positive_count": 0,
+      "pf_test_prediction": 0.0,
+      "pf_signed_error_same_set": -0.07331666666666667,
+      "pf_relative_error_same_set": 1.0,
+      "region_error": 0.07331666666666667,
+      "region_error_relative_to_failure": 1.0,
+      "failure_miss_rate": 1.0,
+      "false_alarm_rate": 0.0,
+      "repetition": "rep_019",
+      "mode": "nh",
+      "seed": 22061015,
+      "n_true_calls": 10,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 1.0,
+      "mean_misclassification_probability": 0.0003428528872288864
+    }
+  ]
+}

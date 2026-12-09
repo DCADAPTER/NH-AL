@@ -1,0 +1,104 @@
+{
+  "profile": "metamodel_demo",
+  "mode": "reference",
+  "seed": 21761015,
+  "output": "runs/AL-BNN-PDD",
+  "reference": {
+    "id": "P31",
+    "name": "AL-BNN-PDD",
+    "doi": "10.48550/arXiv.2602.08161",
+    "source_pdf": "citations/P31 AL-BNN-PDD.pdf",
+    "source_notebook": "citations/2025_SMO_Rastrigin_MP_BNN_PDD_N_2_v1.ipynb",
+    "implementation": "variational_bnn_pdd_user_design",
+    "paper_reproduction_verified": false,
+    "paper_example": {
+      "section": "2.3, 3.2.1-3.2.2, Eqs.(4)-(6); 4.1, 2D Rastrigin",
+      "mc_size": 60000,
+      "adaptive_error_threshold": 0.1,
+      "pdd_order": 3
+    },
+    "deviations": [
+      "Uses the unified 2D modified Rastrigin benchmark (g:Problem, X~N(0,I)) and 10-point Optimal LHD initial design matching AK-MCS-U, AK-MCS-C2, ASVM-MCS, and AK-MCS-EFF.",
+      "Independent adaptive and evaluation MC sets with holdout stopping match the AK-MCS-U comparison protocol.",
+      "Variational BNN freezes posterior weight draws after each fit so score(x), energy(x), and energy_gradient(x) form a deterministic smooth energy surface for NH.",
+      "Orthonormal Legendre PDD basis (S=1, m=3) projects BNN mean predictions over quasi-random Sobol nodes mapped to standard normal space."
+    ]
+  },
+  "problem": {
+    "factory": "g:Problem",
+    "type": "rastrigin",
+    "dimension": 2,
+    "search_bound": null
+  },
+  "initial_design": {
+    "size": 10,
+    "method": "optimal_lhd",
+    "seed": 21761026,
+    "restarts": 8,
+    "iterations": 2000,
+    "input_file": null
+  },
+  "metamodel": {
+    "factory": "metamodels.bnn:BayesianNeuralNetwork",
+    "hidden_units": 16,
+    "epochs": 800,
+    "train_samples": 4,
+    "posterior_samples": 64,
+    "learning_rate": 0.01,
+    "prior_std": 1.0,
+    "noise_std": 0.1,
+    "initial_weight_std": 0.03,
+    "batch_size": 4096,
+    "pdd_order": 3,
+    "pdd_sobol_size": 128,
+    "pdd_truncation_sigma": 3.0,
+    "seed": 21761015
+  },
+  "acquisition": {
+    "factory": "adaptive:BNNUncertaintyAcquisition",
+    "type": "BNN_STD",
+    "direction": "max"
+  },
+  "sampling": {
+    "factory": "adaptive:BatchedPoolSelector",
+    "population": "independent",
+    "pool_size": 60000,
+    "min_distance": 1e-06
+  },
+  "nh": {
+    "factory": "nh:NestedHamiltonianPrototype",
+    "status": "illustrative_not_verified_user_NH",
+    "dt": 0.03,
+    "steps": 15,
+    "max_paths": 4,
+    "max_depth": 1,
+    "max_retries": 6,
+    "mass": 1,
+    "temperature": 0.2,
+    "energy_tolerance": 0.001,
+    "child": {
+      "method": "lbfgsb",
+      "radius": 0.5,
+      "maxiter": 30,
+      "maxfun": 80,
+      "maxls": 20,
+      "ftol": 1e-12,
+      "gtol": 1e-06
+    }
+  },
+  "evaluation": {
+    "factory": "evaluation:PluginMCEvaluation",
+    "integration_size": 60000,
+    "audit_size": 1,
+    "max_true_calls": 600,
+    "population_increment": 60000,
+    "max_population_size": 2000000,
+    "stop": {
+      "factory": "stop.AL-BNN-PDD:Stop",
+      "population_mode": "holdout",
+      "error_threshold": 0.1,
+      "min_window": 3,
+      "max_mc_cov": 0.05
+    }
+  }
+}

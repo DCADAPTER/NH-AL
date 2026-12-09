@@ -43,7 +43,12 @@ def importance_estimate(model, failures, size, rng, max_centers=512, normal_frac
     """KDE with a normal defensive component to retain support everywhere."""
     if not 0 < normal_fraction < 1 or size < 1 or len(failures) < 3:
         raise ValueError('Invalid importance-sampling inputs')
+    d = failures.shape[1]
+    if len(failures) <= d:
+        raise ValueError(f'Importance sampling KDE requires more samples than dimensions (got {len(failures)} <= {d})')
     centers = failures[rng.choice(len(failures), min(len(failures), max_centers), replace=False)]
+    if len(centers) <= d:
+        centers = failures
     kde = gaussian_kde(centers.T)
     is_normal = rng.random(size) < normal_fraction
     samples = kde.resample(size, seed=rng).T

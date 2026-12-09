@@ -9,6 +9,7 @@ Jaber, Chabridon, & Mougeot (2026), Section 3.3.3, Eqs. (30)-(31):
 import math
 import numpy as np
 from metamodels.base import positive
+from stop import unobserved_population
 
 
 class Stop:
@@ -52,13 +53,15 @@ class Stop:
         return lower, np.maximum(lower, upper)
 
     def evaluate(self, model, acquisition, population, metrics):
-        if not population:
+        if len(population) == 0:
             raise ValueError("AK-MCS-C2 requires a nonempty MC population")
-        observed = {tuple(x) for x in getattr(model, "X", ())}
-        unobserved = (population if self.requires_independent_population else
-                      [x for x in population if tuple(x) not in observed])
+        unobserved, predictions = unobserved_population(
+            model, population, metrics, self.requires_independent_population)
         if unobserved:
-            lower, upper = self._bounds(model, acquisition, unobserved)
+            if predictions is None:
+                lower, upper = self._bounds(model, acquisition, unobserved)
+            else:
+                lower, upper = predictions["lower"], predictions["upper"]
             pf_lower = float(np.mean(upper <= 0.0))
             pf_upper = float(np.mean(lower <= 0.0))
             pf_gap = float(max(0.0, pf_upper - pf_lower))

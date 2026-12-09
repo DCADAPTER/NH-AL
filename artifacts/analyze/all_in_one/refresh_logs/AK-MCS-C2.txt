@@ -1,0 +1,84 @@
+발견한 반복 100개 중 완료된 paired 반복 100개.
+워크플로우: AK-MCS-C2; 모델: {'factory': 'metamodels.ordinary_kriging:OrdinaryKriging', 'theta': [1.0, 1.0], 'theta_bounds': [0.001, 1000.0], 'nugget': 1e-06, 'optimize': True, 'optimizer_restarts': 2, 'batch_size': 4096, 'conformal_alpha': 0.1, 'conformal_variant': 'J+GP', 'conformal_varepsilon': 1e-12, 'seed': 20261015}
+비교 체크포인트 및 paired 반복 수:
+  10 calls: 100/100 pairs
+  50 calls: 99/100 pairs; 제외: rep_019
+  100 calls: 99/100 pairs; 제외: rep_019
+  150 calls: 99/100 pairs; 제외: rep_019
+  200 calls: 99/100 pairs; 제외: rep_019
+  250 calls: 99/100 pairs; 제외: rep_019
+  300 calls: 99/100 pairs; 제외: rep_019
+  350 calls: 99/100 pairs; 제외: rep_019
+  400 calls: 99/100 pairs; 제외: rep_019
+  450 calls: 99/100 pairs; 제외: rep_019
+  500 calls: 97/100 pairs; 제외: rep_019, rep_023, rep_054
+  550 calls: 89/100 pairs; 제외: rep_001, rep_010, rep_013, rep_017, rep_019, rep_023, rep_031, rep_045, rep_054, rep_060, rep_076
+  600 calls: 57/100 pairs; 제외: rep_001, rep_002, rep_010, rep_011, rep_013, rep_016, rep_017, rep_018, rep_019, rep_020, rep_023, rep_028, rep_029, rep_031, rep_033, rep_034, rep_037, rep_038, rep_039, rep_045, rep_047, rep_050, rep_053, rep_054, rep_056, rep_057, rep_060, rep_062, rep_065, rep_067, rep_068, rep_072, rep_075, rep_076, rep_077, rep_078, rep_083, rep_086, rep_088, rep_090, rep_092, rep_093, rep_095
+전체 반복이 공유하는 평가용 g: 1,060,000 calls; 1.99s
+rep_001: evaluated 24 snapshots
+rep_002: evaluated 25 snapshots
+rep_003: evaluated 26 snapshots
+rep_004: evaluated 26 snapshots
+rep_005: evaluated 26 snapshots
+rep_006: evaluated 26 snapshots
+rep_007: evaluated 26 snapshots
+rep_008: evaluated 26 snapshots
+rep_009: evaluated 26 snapshots
+rep_010: evaluated 24 snapshots
+rep_011: evaluated 25 snapshots
+rep_012: evaluated 26 snapshots
+rep_013: evaluated 23 snapshots
+rep_014: evaluated 26 snapshots
+rep_015: evaluated 26 snapshots
+rep_016: evaluated 24 snapshots
+rep_017: evaluated 24 snapshots
+rep_018: evaluated 24 snapshots
+rep_019: evaluated 2 snapshots
+rep_020: evaluated 25 snapshots
+rep_021: evaluated 26 snapshots
+rep_022: evaluated 26 snapshots
+rep_023: evaluated 22 snapshots
+rep_024: evaluated 26 snapshots
+rep_025: evaluated 26 snapshots
+rep_026: evaluated 26 snapshots
+rep_027: evaluated 26 snapshots
+rep_028: evaluated 25 snapshots
+rep_029: evaluated 25 snapshots
+rep_030: evaluated 26 snapshots
+rep_031: evaluated 22 snapshots
+rep_032: evaluated 26 snapshots
+rep_033: evaluated 25 snapshots
+rep_034: evaluated 25 snapshots
+rep_035: evaluated 26 snapshots
+rep_036: evaluated 26 snapshots
+rep_037: evaluated 25 snapshots
+rep_038: evaluated 25 snapshots
+rep_039: evaluated 25 snapshots
+rep_040: evaluated 26 snapshots
+rep_041: evaluated 26 snapshots
+rep_042: evaluated 26 snapshots
+rep_043: evaluated 26 snapshots
+rep_044: evaluated 26 snapshots
+rep_045: evaluated 24 snapshots
+rep_046: evaluated 26 snapshots
+rep_047: evaluated 25 snapshots
+rep_048: evaluated 26 snapshots
+rep_049: evaluated 26 snapshots
+rep_050: evaluated 24 snapshots
+rep_051: evaluated 26 snapshots
+rep_052: evaluated 26 snapshots
+rep_053: evaluated 24 snapshots
+rep_054: evaluated 21 snapshots
+rep_055: evaluated 26 snapshots
+rep_056: evaluated 25 snapshots
+rep_057: evaluated 24 snapshots
+rep_058: evaluated 26 snapshots
+rep_059: evaluated 26 snapshots
+rep_060: evaluated 22 snapshots
+rep_061: evaluated 26 snapshots
+rep_062: evaluated 25 snapshots
+rep_063: evaluated 26 snapshots
+rep_064: evaluated 26 snapshots
+rep_065: evaluated 25 snapshots
+rep_066: evaluated 26 snapshots
+rep_067: evaluated 25 snapshots

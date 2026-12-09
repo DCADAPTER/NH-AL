@@ -1,0 +1,25 @@
+{
+  "method": "ABSVR-SSIS-Epsilon",
+  "paper_reproduction_verified": false,
+  "mode": "reference",
+  "fast_resumed_true_calls": 0,
+  "n_true_calls": 333,
+  "levels": 1,
+  "stop_reason": "stable_error",
+  "converged": true,
+  "estimate": {
+    "pf": 0.07140411881775345,
+    "standard_error": 0.001056203977788191,
+    "is_size": 60000,
+    "is_failures": 12982,
+    "effective_sample_size": 4246.9354707783605
+  },
+  "final_level_failure_fraction": 0.07263333333333333,
+  "history_rows": 324,
+  "fit_seconds": 311.4185086999787,
+  "evaluation_seconds": 64.11531140026636,
+  "selection_seconds": 15.886412700288929,
+  "is_seconds": 0.8510957000544295,
+  "true_seconds": 0.0026051000459119678,
+  "wall_seconds": 393.49966039997526
+}

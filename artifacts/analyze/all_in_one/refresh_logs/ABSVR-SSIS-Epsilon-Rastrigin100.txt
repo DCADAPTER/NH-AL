@@ -1,0 +1,27 @@
+발견한 반복 5개 중 완료된 paired 반복 5개.
+워크플로우: ABSVR-SSIS-Epsilon-Rastrigin_100-adj-theta-cuda; 모델: {'factory': 'metamodels.bayesian_svr_cuda:BayesianSVRCUDA', 'cuda_device': 1, 'loss': 'epsilon_squared', 'kernel': 'additive', 'isotropic': True, 'epsilon': 0.001, 'epsilon_bounds': [1e-05, 0.5], 'theta': 12.0, 'theta_bounds': [0.5, 100.0], 'lambda': 50.0, 'lambda_bounds': [1.0, 100000.0], 'optimize': True, 'optimize_every': 10, 'optimizer_maxfev': 200, 'map_lbfgs_maxiter': [500, 2000], 'restart_on_underfit': False, 'restart_every': 0, 'jitter': 1e-10, 'batch_size': 16384}
+비교 체크포인트 및 paired 반복 수:
+  50 calls: 5/5 pairs
+  100 calls: 5/5 pairs
+  150 calls: 5/5 pairs
+  200 calls: 5/5 pairs
+  250 calls: 5/5 pairs
+  300 calls: 5/5 pairs
+  350 calls: 5/5 pairs
+  400 calls: 5/5 pairs
+  450 calls: 5/5 pairs
+  500 calls: 5/5 pairs
+  550 calls: 5/5 pairs
+  600 calls: 5/5 pairs
+전체 반복이 공유하는 평가용 g: 1,060,000 calls; 40.86s
+rep_001: evaluated 24 snapshots
+rep_002: evaluated 24 snapshots
+rep_003: evaluated 24 snapshots
+rep_004: evaluated 24 snapshots
+rep_005: evaluated 24 snapshots
+최대 분석 가능 호출 수: 600 true calls; paired n=5/5
+완료: 5 paired 반복 × 12 공통 호출 시점. 결과: C:\Users\user\Desktop\LAB\NH-AL\NH-AL\artifacts\analyze\ABSVR-SSIS-Epsilon-Rastrigin100
+Pf relative error / identical test: NH−Ref 평균=-2.6073 pp; NH 승/무/패=3/0/2
+Failure-region error: NH−Ref 평균=0.1403 pp; NH 승/무/패=0/0/5
+Missed failures (FNR): NH−Ref 평균=-0.5508 pp; NH 승/무/패=3/0/2
+실제 오류를 우선 해석하고, 제공되는 경우에만 평균 Phi(-U)를 Gaussian 가정하의 모델 내부 진단으로 사용하세요.

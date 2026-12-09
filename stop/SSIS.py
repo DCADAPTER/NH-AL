@@ -10,6 +10,7 @@ class Stop:
         self.stable_change = float(cfg.get('stable_change', .005))
         self.stable_error = float(cfg.get('stable_error', .1))
         self.confidence = float(cfg.get('confidence', .95))
+        self.budget_only = cfg.get('budget_only', False)
         self.prediction_errors = []
         self.probabilities = []
         if min(self.intermediate_tolerance, self.strict_error,
@@ -31,7 +32,8 @@ class Stop:
         stable = len(self.probabilities) >= 4 and all(
             abs(a-b)/max(abs(b), 1e-12) < self.stable_change
             for a, b in zip(self.probabilities[-3:], self.probabilities[-4:-1]))
-        done = error <= self.strict_error or (stable and error <= self.stable_error)
-        return {'stop': done, 'reason': ('strict_error' if error <= self.strict_error else
-                'stable_error' if done else 'continue'), 'maximum_error': error,
+        done = not self.budget_only and (error <= self.strict_error or
+                                         (stable and error <= self.stable_error))
+        reason = ('strict_error' if error <= self.strict_error else 'stable_error') if done else 'continue'
+        return {'stop': done, 'reason': reason, 'maximum_error': error,
                 'fraction': fraction}

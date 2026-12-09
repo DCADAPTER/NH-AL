@@ -10,7 +10,7 @@ import math
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
 from scipy.spatial.distance import cdist
-from .base import ArrayModel, integer, positive
+from .base import ArrayModel, additive_rbf, additive_rbf_grad, integer, positive
 from .contracts import Prediction
 
 
@@ -32,6 +32,13 @@ class OrdinaryKriging(ArrayModel):
         self.optimize = cfg.get('optimize', True)
         if not isinstance(self.optimize, bool):
             raise ValueError('optimize must be boolean')
+        self.optimize_every = integer(cfg.get('optimize_every', 1), 'optimize_every')
+        kernel_aliases = {'gaussian': 'product', 'additive_gaussian': 'additive'}
+        raw_kernel = str(cfg.get('kernel', 'product'))
+        self.kernel = kernel_aliases.get(raw_kernel, raw_kernel)
+        if self.kernel not in ('product', 'additive'):
+            raise ValueError('kernel must be product or additive')
+        self.isotropic = bool(cfg.get('isotropic', False))
         self.restarts = integer(cfg.get('optimizer_restarts', 2), 'optimizer_restarts', 0)
         self.batch_size = integer(cfg.get('batch_size', 4096), 'batch_size')
         self.conformal_alpha = float(cfg.get('conformal_alpha', 0.1))
@@ -46,9 +53,20 @@ class OrdinaryKriging(ArrayModel):
         if len(self.theta0) not in (1, problem.d):
             raise ValueError('theta vector must match problem dimension')
 
+    def _corr(self, a, b, theta):
+        if self.kernel == 'additive':
+            return additive_rbf(a, b, theta)
+        return np.exp(-cdist(a * np.sqrt(theta), b * np.sqrt(theta), 'sqeuclidean'))
+
+    def _corr_grad(self, z, r_vec):
+        if self.kernel == 'additive':
+            return additive_rbf_grad(z, self.z, self.theta) / self.x_scale
+        return -2 * self.theta * (z - self.z) / self.x_scale * r_vec[:, None]
+
     def _state(self, log_theta):
-        theta = np.exp(log_theta)
-        r = np.exp(-cdist(self.z * np.sqrt(theta), self.z * np.sqrt(theta), 'sqeuclidean'))
+        raw_theta = np.exp(log_theta)
+        theta = np.full(self.dimension, float(raw_theta[0])) if len(raw_theta) == 1 else raw_theta
+        r = self._corr(self.z, self.z, theta)
         r.flat[::len(r)+1] += self.nugget
         factor = cho_factor(r, lower=True, check_finite=False)
         ri_one = cho_solve(factor, np.ones(len(r)), check_finite=False)
@@ -119,19 +137,20 @@ class OrdinaryKriging(ArrayModel):
         self.y_scale = max(float(y.std(ddof=1)), 1e-8)
         self.z = (x - self.x_center) / self.x_scale
         self.t = (y - self.y_center) / self.y_scale
-        configured = np.broadcast_to(self.theta0, (self.dimension,)).copy()
+        n_theta = 1 if self.isotropic else self.dimension
+        configured = (np.array([float(np.mean(self.theta0))], dtype=float)
+                      if self.isotropic else np.broadcast_to(self.theta0, (self.dimension,)).copy())
         previous = getattr(self, 'theta', None) if self.optimize else None
-        starts = [previous.copy()] if previous is not None and len(previous) == self.dimension else []
-        if not starts or not np.array_equal(starts[0], configured):
-            starts.append(configured)
-        if self.optimize:
-            for i in range(self.restarts):
-                power = (i // 2 + 1) * (1 if i % 2 == 0 else -1)
-                starts.append(np.clip(configured * 4.0 ** power, *self.bounds))
+        previous_opt = (np.array([float(previous[0])], dtype=float)
+                        if (previous is not None and len(previous) == self.dimension and self.isotropic)
+                        else previous)
+        has_previous = previous_opt is not None and len(previous_opt) == n_theta
+        should_optimize = self.optimize and (
+            not has_previous or self.optimize_every == 1 or len(x) % self.optimize_every == 0)
 
         def evaluate(theta):
             theta = np.asarray(theta)
-            if theta.shape != (self.dimension,) or not np.isfinite(theta).all() or \
+            if theta.shape != (n_theta,) or not np.isfinite(theta).all() or \
                     ((theta < self.bounds[0]) | (theta > self.bounds[1])).any():
                 return np.inf, None
             try:
@@ -141,21 +160,36 @@ class OrdinaryKriging(ArrayModel):
 
         best_objective, best = np.inf, None
         rejected = 0
-        for start in starts:
-            value, state = evaluate(start)
-            if state is None:
-                rejected += 1
-                continue
-            if value < best_objective:
+        if self.optimize and not should_optimize:
+            value, state = evaluate(previous_opt)
+            if state is not None:
                 best_objective, best = value, state
-            if self.optimize:
-                result, result_value = self._boxmin(start, lambda theta: evaluate(theta)[0])
-                value, state = evaluate(result) if np.isfinite(result_value) else (np.inf, None)
+            else:
+                rejected += 1
+                should_optimize = True
+        if best is None:
+            starts = [previous_opt.copy()] if has_previous else []
+            if not starts or not np.array_equal(starts[0], configured):
+                starts.append(configured)
+            if should_optimize:
+                for i in range(self.restarts):
+                    power = (i // 2 + 1) * (1 if i % 2 == 0 else -1)
+                    starts.append(np.clip(configured * 4.0 ** power, *self.bounds))
+            for start in starts:
+                value, state = evaluate(start)
                 if state is None:
                     rejected += 1
                     continue
                 if value < best_objective:
                     best_objective, best = value, state
+                if should_optimize:
+                    result, result_value = self._boxmin(start, lambda theta: evaluate(theta)[0])
+                    value, state = evaluate(result) if np.isfinite(result_value) else (np.inf, None)
+                    if state is None:
+                        rejected += 1
+                        continue
+                    if value < best_objective:
+                        best_objective, best = value, state
         if best is None:
             raise np.linalg.LinAlgError('No valid theta state within bounds')
         self.theta, self.factor, self.ri_one, self.denominator, self.beta, self.alpha, self.sigma2 = best
@@ -167,18 +201,23 @@ class OrdinaryKriging(ArrayModel):
         self.loo_train_residual = np.abs(self.loo_mean_shift)
         self.loo_train_std = np.sqrt(np.maximum(self.loo_var_scale, 1e-24))
         self._finish([self.theta, self.beta, self.sigma2, self.alpha],
-                     trend='constant_GLS', correlation='exp(-sum(theta_j*delta_j**2))',
+                     trend='constant_GLS',
+                     correlation=('mean(exp(-theta_j*delta_j**2))'
+                                  if self.kernel == 'additive' else 'exp(-sum(theta_j*delta_j**2))'),
+                     kernel=self.kernel, isotropic=self.isotropic,
                      theta=self.theta.tolist(), beta=self.y_center+self.y_scale*self.beta,
                      process_variance=self.sigma2*self.y_scale**2,
                      estimation='profile_maximum_likelihood', objective=best_objective,
-                     optimizer='DACE_boxmin' if self.optimize else 'fixed_theta',
+                     optimizer=('DACE_boxmin' if should_optimize
+                                else ('cached_theta' if self.optimize else 'fixed_theta')),
+                     optimization_skipped=self.optimize and not should_optimize,
                      theta_warm_start=previous.tolist() if previous is not None else None,
                      optimizer_rejected_results=rejected,
                      input_scaling='training_mean_sample_std', nugget=self.nugget,
                      warnings=[], variance_kind='ordinary_kriging_MSE_including_trend_uncertainty')
 
     def _moments(self, z):
-        r = np.exp(-cdist(z*np.sqrt(self.theta), self.z*np.sqrt(self.theta), 'sqeuclidean'))
+        r = self._corr(z, self.z, self.theta)
         solved = cho_solve(self.factor, r.T, check_finite=False).T
         correction = 1 - r @ self.ri_one
         mu = self.y_center + self.y_scale*(self.beta + r @ self.alpha)
@@ -202,7 +241,8 @@ class OrdinaryKriging(ArrayModel):
         r_loo = self.loo_train_residual / np.maximum(eps_val, self.loo_train_std)
         return variant_val, eps_val, k_minus - 1, k_plus - 1, r_loo
 
-    def conformal_intervals(self, X, alpha=None, variant=None, varepsilon=None):
+    def conformal_intervals(self, X, alpha=None, variant=None, varepsilon=None,
+                           return_moments=False):
         """Vectorized conformal bounds [m(x), M(x)] from P15 Eqs. (13)-(17)."""
         variant_val, eps_val, idx_minus, idx_plus, r_loo = self._conformal_config(alpha, variant, varepsilon)
         x = np.asarray(X, dtype=float)
@@ -210,10 +250,14 @@ class OrdinaryKriging(ArrayModel):
             raise ValueError('Expected finite X with shape (n,d)')
         lower = np.empty(len(x), dtype=float)
         upper = np.empty(len(x), dtype=float)
+        if return_moments:
+            means, variances = np.empty(len(x)), np.empty(len(x))
         for start in range(0, len(x), self.batch_size):
             end = start + self.batch_size
             mu, raw, _, solved, _ = self._moments((x[start:end] - self.x_center) / self.x_scale)
             var = np.maximum(raw, 1e-12)
+            if return_moments:
+                means[start:end], variances[start:end] = mu, var
             loo_mean = mu[:, None] - solved * self.loo_mean_shift[None, :]
             loo_var = np.maximum(var[:, None] + (solved**2) * self.loo_var_scale[None, :], 1e-12)
             width = r_loo[None, :] * np.maximum(eps_val, np.sqrt(loo_var))
@@ -228,7 +272,18 @@ class OrdinaryKriging(ArrayModel):
                 q_plus = np.partition(width, idx_plus, axis=1)[:, idx_plus]
                 lower[start:end] = np.min(loo_mean, axis=1) - q_plus
                 upper[start:end] = np.max(loo_mean, axis=1) + q_plus
+        if return_moments:
+            return means, variances, lower, upper
         return lower, upper
+
+    def predict_population(self, X, conformal=False, variant=None):
+        """Compute reusable population outputs for one fitted model only."""
+        if conformal:
+            mean, variance, lower, upper = self.conformal_intervals(
+                X, variant=variant, return_moments=True)
+            return dict(mean=mean, variance=variance, lower=lower, upper=upper)
+        mean, variance = self.predict_moments(X)
+        return dict(mean=mean, variance=variance)
 
     def conformal_interval(self, x, alpha=None, variant=None, varepsilon=None, gradient=False):
         """Single-point conformal bounds [m(x), M(x)] and optional piecewise gradients."""
@@ -262,7 +317,7 @@ class OrdinaryKriging(ArrayModel):
         if not gradient:
             return lower, upper
 
-        dr = -2 * self.theta * (z - self.z) / self.x_scale * r[0, :, None]
+        dr = self._corr_grad(z, r[0])
         dm = self.y_scale * (dr.T @ self.alpha)
         dv = (self.y_scale**2 * self.sigma2 * (
             -2 * dr.T @ c - 2 * correction[0] / self.denominator * (dr.T @ self.ri_one)
@@ -304,7 +359,7 @@ class OrdinaryKriging(ArrayModel):
         mu, raw, r, solved, correction = self._moments(z[None, :])
         dm = dv = None
         if gradient:
-            dr = -2*self.theta*(z-self.z)/self.x_scale*r[0, :, None]
+            dr = self._corr_grad(z, r[0])
             dm = tuple(self.y_scale*(dr.T @ self.alpha))
             dv = tuple(self.y_scale**2*self.sigma2*(-2*dr.T @ solved[0]
                        - 2*correction[0]/self.denominator*(dr.T @ self.ri_one))) if raw[0] > 1e-12 else (0.,)*self.dimension

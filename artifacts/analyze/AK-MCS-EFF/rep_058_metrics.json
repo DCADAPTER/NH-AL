@@ -1,6 +1,6 @@
 {
   "signature": {
-    "cache_version": 3,
+    "cache_version": 4,
     "truth": {
       "experiment": "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\runs\\AK-MCS-EFF",
       "problem": {
@@ -23,24 +23,32 @@
       ],
       "checkpoints": [
         10,
+        50,
         100,
+        150,
         200,
+        250,
         300,
+        350,
         400,
+        450,
         500,
+        550,
         600
       ],
       "numpy": "2.5.4",
       "scipy": "1.18.1",
       "prediction_rule": "mean <= 0, otherwise decision_function <= 0; common sign-classifier Pf",
       "code_hashes": {
-        "C:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\g.py": "4114edbd5b02c060c7f0af4fde3a3a63cde0d853f9883aab8cfe5583840dffd5",
+        "C:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\g.py": "be8118b190fa007150535899d1dea1fc0e0f806edcaaa1c00d169a4d9bbd43d1",
         "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\__init__.py": "be19e6d6e4298d6b64c4e2af233bcadacffe0d9aa39c6193e1e49a99c0d5ecf0",
         "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\base.py": "9213664948aeb5ac4b75ff4659895c33e098f141a42d6b79746e94ec0aeedc1c",
-        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\bnn.py": "87741a04a45129aacdae343c26ff70f1773b5a1a0468251cd34e78f3c2539a35",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\bayesian_svr.py": "d770f124981fa06e87523826cf01e20d033268a212961da382e43db39b946d59",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\bnn.py": "cb203882cf88503333c6b9b8c5236dd13509c327926d0d72292a17c83c6df965",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\bnn_citation.py": "d19fac9df28111e1990216d40cec4c681a6ef9bb106b8b8b73b62dcfba3de2e2",
         "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\contracts.py": "83ebd4b72aef779b54482921df9a801bd4598d1f3c9ab71da25b9bed8f18bcd9",
         "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\gp.py": "ca9e301f0aa78c2912e46b9b03db598d30345affbdde0bbaea477997aaa3f7b9",
-        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\ordinary_kriging.py": "13ea56e7b84b819ad6b034e8434ba3b8e89a6fa1acb4b1b903855e9864537aca",
+        "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\ordinary_kriging.py": "3131ac6703b348fe744d3d343ad76313c6440314c6261438082e282cb5f6a8a6",
         "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\pce.py": "b0f17919ca585ba5998a4eb21e0cad319a0d88fdf3e7e3ed489a4a862227d487",
         "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\registry.py": "a889c5e8b555e0d0763706c42fa5af6ff529298ab818d4864c9650fb650854c8",
         "c:\\Users\\user\\Desktop\\LAB\\NH-AL\\NH-AL\\metamodels\\spce.py": "9c316dda8b7b27c143d86739276bc43073e7298a5270e3a74efcb5727560ff84",
@@ -82,6 +90,24 @@
       "mean_misclassification_probability": 0.10420461466711113
     },
     {
+      "false_negative_count": 3323,
+      "false_positive_count": 4805,
+      "pf_test_prediction": 0.09801666666666667,
+      "pf_signed_error_same_set": 0.0247,
+      "pf_relative_error_same_set": 0.33689474880654696,
+      "region_error": 0.13546666666666668,
+      "region_error_relative_to_failure": 1.8476926574221415,
+      "failure_miss_rate": 0.7553989543077972,
+      "false_alarm_rate": 0.08641930900523372,
+      "repetition": "rep_058",
+      "mode": "reference",
+      "seed": 25961015,
+      "n_true_calls": 50,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.34921836643862325,
+      "mean_misclassification_probability": 0.09775380175478102
+    },
+    {
       "false_negative_count": 2699,
       "false_positive_count": 2668,
       "pf_test_prediction": 0.0728,
@@ -98,6 +124,24 @@
       "model_type": "OrdinaryKriging",
       "pf_relative_error_reference": 0.002106074579817478,
       "mean_misclassification_probability": 0.020185961184281967
+    },
+    {
+      "false_negative_count": 4129,
+      "false_positive_count": 157,
+      "pf_test_prediction": 0.007116666666666667,
+      "pf_signed_error_same_set": -0.06620000000000001,
+      "pf_relative_error_same_set": 0.9029324846556035,
+      "region_error": 0.07143333333333333,
+      "region_error_relative_to_failure": 0.9743123437144806,
+      "failure_miss_rate": 0.9386224141850421,
+      "false_alarm_rate": 0.0028236902213988955,
+      "repetition": "rep_058",
+      "mode": "reference",
+      "seed": 25961015,
+      "n_true_calls": 150,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.9020377074529344,
+      "mean_misclassification_probability": 0.0025173180067688153
     },
     {
       "false_negative_count": 2732,
@@ -118,6 +162,24 @@
       "mean_misclassification_probability": 0.08851580571764621
     },
     {
+      "false_negative_count": 1881,
+      "false_positive_count": 269,
+      "pf_test_prediction": 0.04645,
+      "pf_signed_error_same_set": -0.02686666666666667,
+      "pf_relative_error_same_set": 0.3664469197544897,
+      "region_error": 0.035833333333333335,
+      "region_error_relative_to_failure": 0.48874744260059105,
+      "failure_miss_rate": 0.42759718117754036,
+      "false_alarm_rate": 0.004838042481250337,
+      "repetition": "rep_058",
+      "mode": "reference",
+      "seed": 25961015,
+      "n_true_calls": 250,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.3606067697220808,
+      "mean_misclassification_probability": 0.056182484358011014
+    },
+    {
       "false_negative_count": 685,
       "false_positive_count": 93,
       "pf_test_prediction": 0.06345,
@@ -134,6 +196,24 @@
       "model_type": "OrdinaryKriging",
       "pf_relative_error_reference": 0.12659848307569474,
       "mean_misclassification_probability": 0.019435585567628203
+    },
+    {
+      "false_negative_count": 49,
+      "false_positive_count": 28,
+      "pf_test_prediction": 0.07296666666666667,
+      "pf_signed_error_same_set": -0.0003500000000000031,
+      "pf_relative_error_same_set": 0.004773812230052284,
+      "region_error": 0.0012833333333333334,
+      "region_error_relative_to_failure": 0.01750397817685838,
+      "failure_miss_rate": 0.01113889520345533,
+      "false_alarm_rate": 0.0005035880649628604,
+      "repetition": "rep_058",
+      "mode": "reference",
+      "seed": 25961015,
+      "n_true_calls": 350,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.004400273468507475,
+      "mean_misclassification_probability": 0.005985963410079691
     },
     {
       "false_negative_count": 14,
@@ -154,6 +234,24 @@
       "mean_misclassification_probability": 0.0010350557394026945
     },
     {
+      "false_negative_count": 8,
+      "false_positive_count": 2,
+      "pf_test_prediction": 0.07321666666666667,
+      "pf_signed_error_same_set": -0.00010000000000000286,
+      "pf_relative_error_same_set": 0.00136394635144351,
+      "region_error": 0.00016666666666666666,
+      "region_error_relative_to_failure": 0.0022732439190725163,
+      "failure_miss_rate": 0.0018185951352580132,
+      "false_alarm_rate": 3.597057606877574e-05,
+      "repetition": "rep_058",
+      "mode": "reference",
+      "seed": 25961015,
+      "n_true_calls": 450,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.007841571801542565,
+      "mean_misclassification_probability": 0.0007085923480132699
+    },
+    {
       "false_negative_count": 10,
       "false_positive_count": 4,
       "pf_test_prediction": 0.07321666666666667,
@@ -170,6 +268,24 @@
       "model_type": "OrdinaryKriging",
       "pf_relative_error_reference": 0.007841571801542565,
       "mean_misclassification_probability": 0.0005595339535125088
+    },
+    {
+      "false_negative_count": 9,
+      "false_positive_count": 4,
+      "pf_test_prediction": 0.07323333333333333,
+      "pf_signed_error_same_set": -8.333333333333803e-05,
+      "pf_relative_error_same_set": 0.0011366219595362582,
+      "region_error": 0.00021666666666666666,
+      "region_error_relative_to_failure": 0.0029552170947942714,
+      "failure_miss_rate": 0.0020459195271652648,
+      "false_alarm_rate": 7.194115213755148e-05,
+      "repetition": "rep_058",
+      "mode": "reference",
+      "seed": 25961015,
+      "n_true_calls": 550,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.008070991690411545,
+      "mean_misclassification_probability": 0.00046564396313618334
     },
     {
       "false_negative_count": 5,
@@ -208,6 +324,24 @@
       "mean_misclassification_probability": 0.10420461466711113
     },
     {
+      "false_negative_count": 3097,
+      "false_positive_count": 6620,
+      "pf_test_prediction": 0.13203333333333334,
+      "pf_signed_error_same_set": 0.05871666666666667,
+      "pf_relative_error_same_set": 0.8008638326892475,
+      "region_error": 0.16195,
+      "region_error_relative_to_failure": 2.2089111161627644,
+      "failure_miss_rate": 0.7040236417367584,
+      "false_alarm_rate": 0.1190626067876477,
+      "repetition": "rep_058",
+      "mode": "nh",
+      "seed": 25961015,
+      "n_true_calls": 50,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.8174643596202642,
+      "mean_misclassification_probability": 0.04127805492800257
+    },
+    {
       "false_negative_count": 2877,
       "false_positive_count": 2935,
       "pf_test_prediction": 0.07428333333333334,
@@ -224,6 +358,24 @@
       "model_type": "OrdinaryKriging",
       "pf_relative_error_reference": 0.02252444468915904,
       "mean_misclassification_probability": 0.05523756399547636
+    },
+    {
+      "false_negative_count": 3257,
+      "false_positive_count": 2750,
+      "pf_test_prediction": 0.06486666666666667,
+      "pf_signed_error_same_set": -0.00845,
+      "pf_relative_error_same_set": 0.11525346669697659,
+      "region_error": 0.10011666666666667,
+      "region_error_relative_to_failure": 1.3655376221868607,
+      "failure_miss_rate": 0.7403955444419186,
+      "false_alarm_rate": 0.04945954209456664,
+      "repetition": "rep_058",
+      "mode": "nh",
+      "seed": 25961015,
+      "n_true_calls": 150,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.1070977925218293,
+      "mean_misclassification_probability": 0.11275215540330122
     },
     {
       "false_negative_count": 3229,
@@ -244,6 +396,24 @@
       "mean_misclassification_probability": 0.07292685357581025
     },
     {
+      "false_negative_count": 2456,
+      "false_positive_count": 207,
+      "pf_test_prediction": 0.035833333333333335,
+      "pf_signed_error_same_set": -0.037483333333333334,
+      "pf_relative_error_same_set": 0.511252557399409,
+      "region_error": 0.04438333333333333,
+      "region_error_relative_to_failure": 0.6053648556490111,
+      "failure_miss_rate": 0.55830870652421,
+      "false_alarm_rate": 0.0037229546231182893,
+      "repetition": "rep_058",
+      "mode": "nh",
+      "seed": 25961015,
+      "n_true_calls": 250,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.5067472389316374,
+      "mean_misclassification_probability": 0.04356683865840581
+    },
+    {
       "false_negative_count": 1440,
       "false_positive_count": 131,
       "pf_test_prediction": 0.0515,
@@ -260,6 +430,24 @@
       "model_type": "OrdinaryKriging",
       "pf_relative_error_reference": 0.29109254339477203,
       "mean_misclassification_probability": 0.036551133987589135
+    },
+    {
+      "false_negative_count": 204,
+      "false_positive_count": 89,
+      "pf_test_prediction": 0.0714,
+      "pf_signed_error_same_set": -0.0019166666666666637,
+      "pf_relative_error_same_set": 0.02614230506933394,
+      "region_error": 0.004883333333333333,
+      "region_error_relative_to_failure": 0.06660604682882473,
+      "failure_miss_rate": 0.04637417594907934,
+      "false_alarm_rate": 0.0016006906350605205,
+      "repetition": "rep_058",
+      "mode": "nh",
+      "seed": 25961015,
+      "n_true_calls": 350,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.01716519608517899,
+      "mean_misclassification_probability": 0.02084119313093206
     },
     {
       "false_negative_count": 23,
@@ -280,6 +468,24 @@
       "mean_misclassification_probability": 0.0043337882372637
     },
     {
+      "false_negative_count": 7,
+      "false_positive_count": 5,
+      "pf_test_prediction": 0.07328333333333334,
+      "pf_signed_error_same_set": -3.333333333332966e-05,
+      "pf_relative_error_same_set": 0.0004546487838145033,
+      "region_error": 0.0002,
+      "region_error_relative_to_failure": 0.00272789270288702,
+      "failure_miss_rate": 0.0015912707433507615,
+      "false_alarm_rate": 8.992644017193935e-05,
+      "repetition": "rep_058",
+      "mode": "nh",
+      "seed": 25961015,
+      "n_true_calls": 450,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.00875925135701868,
+      "mean_misclassification_probability": 0.0008365604389716864
+    },
+    {
       "false_negative_count": 5,
       "false_positive_count": 1,
       "pf_test_prediction": 0.07325,
@@ -296,6 +502,24 @@
       "model_type": "OrdinaryKriging",
       "pf_relative_error_reference": 0.008300411579280527,
       "mean_misclassification_probability": 0.0005972201372050752
+    },
+    {
+      "false_negative_count": 3,
+      "false_positive_count": 1,
+      "pf_test_prediction": 0.07328333333333334,
+      "pf_signed_error_same_set": -3.333333333332966e-05,
+      "pf_relative_error_same_set": 0.0004546487838145033,
+      "region_error": 6.666666666666667e-05,
+      "region_error_relative_to_failure": 0.0009092975676290066,
+      "failure_miss_rate": 0.000681973175721755,
+      "false_alarm_rate": 1.798528803438787e-05,
+      "repetition": "rep_058",
+      "mode": "nh",
+      "seed": 25961015,
+      "n_true_calls": 550,
+      "model_type": "OrdinaryKriging",
+      "pf_relative_error_reference": 0.00875925135701868,
+      "mean_misclassification_probability": 0.00047722102817918723
     },
     {
       "false_negative_count": 4,

@@ -3,7 +3,7 @@ profile: metamodel_demo
 mode: reference
 seed: 20261015                   # Implementation choice; not supplied by paper
 repetitions: 100                 # Match AK-MCS comparison runs; rep_001..rep_100
-output: runs/ABSVR-Epsilon
+output: runs/ABSVR-Epsilon-budget
 reference:
   id: P32
   name: B-epsilon-SVR-MCS
@@ -82,6 +82,7 @@ evaluation:
   max_population_size: 60000
   stop:
     factory: stop.ABSVR:Stop
+    # budget_only: true
     population_mode: holdout
     criterion: ci               # Eq. (34), per Section 4; combined selects Eq. (35)
     epsilon1: 0.001             # Only gates convergence when criterion=combined

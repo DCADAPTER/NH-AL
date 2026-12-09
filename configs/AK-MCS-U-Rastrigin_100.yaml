@@ -1,0 +1,93 @@
+# P01: Echard, Gayton & Lemaire (2011), AK-MCS-U, Example 2 (modified Rastrigin).
+# Checked against supplied PDF: pp.147-150, Eq.(6)-(13), Table 1; pp.151-152, Eq.(18), Table 4.
+profile: metamodel_demo
+mode: reference
+seed: 20261015
+repetitions: 100                      # rep_001..rep_010; increase and use --resume to append
+resources:
+  processors: 12
+output: runs/AK-MCS-U
+reference:
+  id: P01
+  name: AK-MCS-U
+  doi: 10.1016/j.strusafe.2011.01.002
+  source_pdf: 'C:/Users/dhehr/Documents/GitHub/NH-AL/citations/P01 AK-MCS-U.pdf'
+  implementation: ordinary_kriging_ak_mcs_u_user_design
+  kriging_equations_verified: true
+  paper_reproduction_verified: false
+  paper_example:
+    section: '4.2, Eq.(18), Table 4'
+    mc_size: 60000
+    reported_pf: 0.0734
+    reported_ak_mcs_u_calls: 416
+  deviations:
+    - Independent adaptive and evaluation MC sets with holdout U stopping are a comparison protocol, not the paper's shared S.
+    - User requests Optimal LHD with 10 points instead of random selection from S.
+    - Python uses a DACE-style boxmin search with warm starts and geometric restarts.
+    - Theta start, bounds, warm starts and numerical regularization are implementation choices not specified in the paper.
+    - Seed, MC expansion increment, call/population caps and optional NH are framework settings.
+problem:
+  factory: g:Problem
+  type: rastrigin
+  dimension: 100
+  threshold: 150
+  search_bound: null
+initial_design:
+  size: 10                            # Configurable number of initial true evaluations
+  method: optimal_lhd
+  seed: 20261026                      # Independent from NH and MC RNG streams
+  restarts: 8
+  iterations: 2000
+  input_file: null                    # Replay: designs/rastrigin_olhd10_seed20261026.json
+metamodel:
+  factory: metamodels.ordinary_kriging:OrdinaryKriging
+  # Eq.(6): additive 1D Gaussian RBF; constant GLS trend, profile MLE.
+  kernel: additive
+  isotropic: true
+  theta: 15.0                         # 1D Rastrigin wavelength scale for additive RBF
+  theta_bounds: [0.5, 100.0]
+  nugget: 1.0e-6                      # Numerical regularization, not observation noise
+  optimize: true
+  optimize_every: 10
+  optimizer_restarts: 1               # Fast 1D isotropic boxmin search
+  batch_size: 4096
+acquisition:
+  factory: adaptive:UAcquisition
+  type: U
+  direction: min
+sampling:
+  factory: adaptive:BatchedPoolSelector
+  population: independent           # Fixed adaptive set; integration restores shared S
+  pool_size: 1000000                   # Adaptive set size (seed + 55)
+  min_distance: 1.0e-6
+nh:
+  factory: nh:NestedHamiltonianPrototype
+  status: illustrative_not_verified_user_NH
+  dt: 0.03
+  steps: 15
+  max_paths: 4
+  max_depth: 1                       # Parent + terminal local-search children
+  max_retries: 6
+  mass: 1
+  temperature: 0.2
+  energy_tolerance: 0.001
+  child:
+    method: lbfgsb                   # hamiltonian for the existing comparison variant
+    radius: 0.5                      # Half-width in input coordinates, centered at each trough
+    maxiter: 30
+    maxfun: 80                       # Hard cap on child energy/gradient evaluation pairs
+    maxls: 20
+    ftol: 1.0e-12
+    gtol: 1.0e-6
+evaluation:
+  factory: evaluation:PluginMCEvaluation
+  integration_size: 1000000            # Independent evaluation set (seed + 22)
+  audit_size: 1                      # Unused by the population stopping plugin
+  max_true_calls: 600                # Operational cap; not a convergence condition
+  population_increment: 1000000        # Added only after learning converges but MC CoV fails
+  max_population_size: 2000000       # Operational cap for CoV-driven expansion
+  stop:
+    factory: stop.AK-MCS-U:Stop
+    population_mode: holdout         # shared requires sampling.population=integration
+    min_u: 2.0                       # Table 1
+    max_mc_cov: 0.05                  # Stage 8, Eq.(13)

@@ -1,0 +1,90 @@
+발견한 반복 68개 중 완료된 paired 반복 67개.
+워크플로우: AK-MCS-U; 모델: {'factory': 'metamodels.ordinary_kriging:OrdinaryKriging', 'theta': [1.0, 1.0], 'theta_bounds': [0.001, 1000.0], 'nugget': 1e-06, 'optimize': True, 'optimizer_restarts': 2, 'batch_size': 4096, 'seed': 20261015}
+비교 체크포인트 및 paired 반복 수:
+  10 calls: 67/67 pairs
+  50 calls: 66/67 pairs; 제외: rep_019
+  100 calls: 66/67 pairs; 제외: rep_019
+  150 calls: 66/67 pairs; 제외: rep_019
+  200 calls: 66/67 pairs; 제외: rep_019
+  250 calls: 66/67 pairs; 제외: rep_019
+  300 calls: 66/67 pairs; 제외: rep_019
+  350 calls: 66/67 pairs; 제외: rep_019
+  400 calls: 66/67 pairs; 제외: rep_019
+  450 calls: 66/67 pairs; 제외: rep_019
+  500 calls: 66/67 pairs; 제외: rep_019
+  550 calls: 66/67 pairs; 제외: rep_019
+  600 calls: 66/67 pairs; 제외: rep_019
+전체 반복이 공유하는 평가용 g: 1,060,000 calls; 2.24s
+rep_001: evaluated 26 snapshots
+rep_002: evaluated 26 snapshots
+rep_003: evaluated 26 snapshots
+rep_004: evaluated 26 snapshots
+rep_005: evaluated 26 snapshots
+rep_006: evaluated 26 snapshots
+rep_007: evaluated 26 snapshots
+rep_008: evaluated 26 snapshots
+rep_009: evaluated 26 snapshots
+rep_010: evaluated 26 snapshots
+rep_011: evaluated 26 snapshots
+rep_012: evaluated 26 snapshots
+rep_013: evaluated 26 snapshots
+rep_014: evaluated 26 snapshots
+rep_015: evaluated 26 snapshots
+rep_016: evaluated 26 snapshots
+rep_017: evaluated 26 snapshots
+rep_018: evaluated 26 snapshots
+rep_019: evaluated 2 snapshots
+rep_020: evaluated 26 snapshots
+rep_021: evaluated 26 snapshots
+rep_022: evaluated 26 snapshots
+rep_023: evaluated 26 snapshots
+rep_024: evaluated 26 snapshots
+rep_025: evaluated 26 snapshots
+rep_026: evaluated 26 snapshots
+rep_027: evaluated 26 snapshots
+rep_028: evaluated 26 snapshots
+rep_029: evaluated 26 snapshots
+rep_030: evaluated 26 snapshots
+rep_031: evaluated 26 snapshots
+rep_032: evaluated 26 snapshots
+rep_033: evaluated 26 snapshots
+rep_034: evaluated 26 snapshots
+rep_035: evaluated 26 snapshots
+rep_036: evaluated 26 snapshots
+rep_037: evaluated 26 snapshots
+rep_038: evaluated 26 snapshots
+rep_039: evaluated 26 snapshots
+rep_040: evaluated 26 snapshots
+rep_041: evaluated 26 snapshots
+rep_042: evaluated 26 snapshots
+rep_043: evaluated 26 snapshots
+rep_044: evaluated 26 snapshots
+rep_045: evaluated 26 snapshots
+rep_046: evaluated 26 snapshots
+rep_047: evaluated 26 snapshots
+rep_048: evaluated 26 snapshots
+rep_049: evaluated 26 snapshots
+rep_050: evaluated 26 snapshots
+rep_051: evaluated 26 snapshots
+rep_052: evaluated 26 snapshots
+rep_053: evaluated 26 snapshots
+rep_054: evaluated 26 snapshots
+rep_055: evaluated 26 snapshots
+rep_056: evaluated 26 snapshots
+rep_057: evaluated 26 snapshots
+rep_058: evaluated 26 snapshots
+rep_059: evaluated 26 snapshots
+rep_060: evaluated 26 snapshots
+rep_061: evaluated 26 snapshots
+rep_062: evaluated 26 snapshots
+rep_063: evaluated 26 snapshots
+rep_064: evaluated 26 snapshots
+rep_065: evaluated 26 snapshots
+rep_066: evaluated 26 snapshots
+rep_067: evaluated 26 snapshots
+최대 분석 가능 호출 수: 600 true calls; paired n=66/67
+완료: 67 paired 반복 × 13 공통 호출 시점. 결과: c:\Users\user\Desktop\LAB\NH-AL\NH-AL\artifacts\analyze\AK-MCS-U
+Pf relative error / identical test: NH−Ref 평균=-0.0248 pp; NH 승/무/패=32/11/23
+Failure-region error: NH−Ref 평균=-0.0006 pp; NH 승/무/패=33/11/22
+Missed failures (FNR): NH−Ref 평균=-0.0193 pp; NH 승/무/패=34/8/24
+실제 오류를 우선 해석하고, 제공되는 경우에만 평균 Phi(-U)를 Gaussian 가정하의 모델 내부 진단으로 사용하세요.

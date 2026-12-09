@@ -9,13 +9,78 @@ from scipy.stats import qmc
 from metamodels.base import integer
 
 
-def initial_design(cfg, problem, seed, population):
+def stratified_sample_indices(labels, sample_size, minimum_class_fraction, seed):
+    """Sample two classes while preserving their population ratio within bounds."""
+    values = np.asarray(labels)
+    if values.ndim != 1 or len(values) < sample_size:
+        raise ValueError('Population labels must match the candidate population')
+    classes, counts = np.unique(values, return_counts=True)
+    if len(classes) != 2:
+        raise ValueError('Minimum class fraction requires exactly two labels')
+    if not 0 < minimum_class_fraction <= 0.5:
+        raise ValueError('minimum_class_fraction must be in (0, 0.5]')
+    minimum_count = int(np.ceil(sample_size * minimum_class_fraction))
+    if np.any(counts < minimum_count):
+        raise ValueError(
+            'Candidate population does not contain enough samples of each '
+            f'class to satisfy minimum_class_fraction={minimum_class_fraction}'
+        )
+
+    majority = int(np.argmax(counts))
+    minority = 1 - majority
+    natural_majority = sample_size * counts[majority] / len(values)
+    majority_count = int(np.floor(natural_majority + 0.5))
+    majority_count = min(max(majority_count, minimum_count),
+                         sample_size - minimum_count)
+    rng = random.Random(seed)
+    selected = rng.sample(
+        np.flatnonzero(values == classes[majority]).tolist(), majority_count)
+    selected.extend(rng.sample(
+        np.flatnonzero(values == classes[minority]).tolist(),
+        sample_size - majority_count))
+    rng.shuffle(selected)
+    return selected
+
+
+def initial_design(cfg, problem, seed, population, population_labels=None):
     n = integer(cfg['size'], 'initial_design.size', 2)
     design_seed = integer(cfg.get('seed', seed+11), 'initial_design.seed', 0)
+    minimum_class_fraction = cfg.get('minimum_class_fraction')
+    if minimum_class_fraction is not None:
+        minimum_class_fraction = float(minimum_class_fraction)
+        if not 0 < minimum_class_fraction <= 0.5:
+            raise ValueError('minimum_class_fraction must be in (0, 0.5]')
+    if minimum_class_fraction is not None and cfg.get('method') != 'random_from_mc_population':
+        raise ValueError(
+            'minimum_class_fraction requires method=random_from_mc_population'
+        )
     if cfg.get('input_file'):
         raw = json.loads(Path(cfg['input_file']).read_text(encoding='utf-8-sig'))
         points = np.asarray(raw['X'], dtype=float)
         metadata = {'method': 'saved_coordinates', 'input_file': str(cfg['input_file'])}
+        if minimum_class_fraction is not None:
+            if 'Y' not in raw:
+                raise ValueError(
+                    'Saved initial design must include Y to verify minimum_class_fraction'
+                )
+            labels = np.where(np.asarray(raw['Y'], dtype=float) <= 0.0, -1, 1)
+            if len(labels) != n or len(points) != n:
+                raise ValueError(
+                    'Saved initial design must contain configured size X and Y'
+                )
+            classes, counts = np.unique(labels, return_counts=True)
+            minimum_count = int(np.ceil(n * float(minimum_class_fraction)))
+            if len(classes) != 2 or np.any(counts < minimum_count):
+                raise ValueError(
+                    'Saved initial design does not satisfy minimum_class_fraction'
+                )
+            metadata.update(
+                minimum_class_fraction=float(minimum_class_fraction),
+                class_counts={
+                    str(label): int(count)
+                    for label, count in zip(classes, counts)
+                },
+            )
     else:
         method = cfg.get('method', 'normal_rejection_in_search_domain')
         metadata = {'method': method, 'seed': design_seed}
@@ -103,7 +168,29 @@ def initial_design(cfg, problem, seed, population):
             points = -sigma_bound + 2.0 * sigma_bound * u
             metadata.update(sigma_bound=sigma_bound, method=method)
         elif method == 'random_from_mc_population':
-            points = np.asarray(random.Random(design_seed).sample(population, n))
+            if minimum_class_fraction is not None:
+                if population_labels is None:
+                    raise ValueError(
+                        'population_labels are required when minimum_class_fraction is set'
+                    )
+                if len(population_labels) != len(population):
+                    raise ValueError(
+                        'population_labels must match the candidate population'
+                    )
+                indices = stratified_sample_indices(
+                    population_labels, n, float(minimum_class_fraction), design_seed)
+                selected_labels, selected_counts = np.unique(
+                    np.asarray(population_labels)[indices], return_counts=True)
+                metadata.update(
+                    minimum_class_fraction=float(minimum_class_fraction),
+                    class_counts={
+                        str(label): int(count)
+                        for label, count in zip(selected_labels, selected_counts)
+                    },
+                )
+            else:
+                indices = random.Random(design_seed).sample(range(len(population)), n)
+            points = np.asarray(population)[indices]
         elif method == 'normal_rejection_in_search_domain':
             points = np.asarray(problem.sample(random.Random(design_seed), n, search=True))
         else:

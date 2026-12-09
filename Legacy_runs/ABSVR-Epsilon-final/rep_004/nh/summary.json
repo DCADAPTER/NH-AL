@@ -1,0 +1,82 @@
+{
+  "profile": "metamodel_demo",
+  "mode": "nh",
+  "target": "P(g(X)<=0), X~N(0,I); search bound does not truncate integration",
+  "implementation": "demonstration_not_paper_reproduction",
+  "nh_implementation": "prototype_replace_with_verified_user_module",
+  "n_true_calls": 529,
+  "n_selected": 519,
+  "final": {
+    "pf_surrogate": 0.07405,
+    "mc_se_conditional_on_model": 0.0010690073082070114,
+    "mc_cov": 0.014436290455192591,
+    "population_mode": "holdout",
+    "pf_lower": 0.07208333333333333,
+    "pf_upper": 0.07566666666666666,
+    "pf_relative_width": 0.048390726986270456,
+    "population_max_erf": null,
+    "criterion": "ci",
+    "learning_converged": true,
+    "converged": true,
+    "stop": true,
+    "expand_population": false,
+    "stop_reason": "converged_absvr_ci",
+    "population_size": 60000,
+    "stop_plugin": "stop.ABSVR:Stop",
+    "evaluation_seconds": 0.5127040999941528,
+    "iteration": 519,
+    "n_true_calls": 529,
+    "model_snapshot": "f8ad33e1ea0d08211d72",
+    "model_capabilities": [
+      "epistemic_variance",
+      "epistemic_variance_gradient",
+      "input_gradient",
+      "mean",
+      "mean_gradient"
+    ],
+    "training_log": {
+      "n_samples": 529,
+      "dimension": 2,
+      "loss": "epsilon_squared",
+      "theta": [
+        2.876682770039853,
+        2.7029331130004333
+      ],
+      "regularization_lambda": 999933.360087042,
+      "epsilon": 1.9000234939749886e-05,
+      "response_scale": 7.952736541135001,
+      "support_vectors": 514,
+      "negative_log_evidence": -244.85989865535066,
+      "initial_negative_log_evidence": -244.85989865535066,
+      "map_duality_gap": -1.2960299500264227e-11,
+      "optimizer_evaluations": 85,
+      "warm_start_rejected": false,
+      "configured_restart_used": false,
+      "optimizer_success": true,
+      "replay_parameters": {
+        "theta": [
+          2.876682770039853,
+          2.7029331130004333
+        ],
+        "lambda": 999933.360087042,
+        "epsilon": 1.9000234939749886e-05,
+        "response_scale": 7.952736541135001,
+        "optimize": false
+      }
+    }
+  },
+  "exact_pf": null,
+  "abs_pf_error": null,
+  "true_seconds": 0.003849698812700808,
+  "fit_seconds": 4679.88750479999,
+  "evaluation_seconds": 149.38533850142267,
+  "candidate_seconds": 0.00036430032923817635,
+  "reference_seconds": 177.50216310005635,
+  "nh_seconds": 9.511171699967235,
+  "rescore_seconds": 2.630507297697477,
+  "sampling_score_points": 31066942,
+  "sampling_energy_points": 20467,
+  "sampling_gradient_points": 20374,
+  "wall_seconds": 5020.210687000072,
+  "replayed_true_calls": 0
+}

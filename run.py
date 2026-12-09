@@ -14,6 +14,7 @@ def main(argv=None):
     parser.add_argument("--mode", choices=["reference", "nh", "paired"], default=None)
     parser.add_argument("--output", default=None)
     parser.add_argument("--resume", action="store_true", help="Resume a repeated experiment")
+    parser.add_argument("--resume-from", help="Reuse observations from an earlier experiment directory")
     parser.add_argument("--list-metamodels", action="store_true")
     parser.add_argument("--check-config", action="store_true",
                         help="Validate requested modes without fitting or calling true g")
@@ -44,6 +45,8 @@ def main(argv=None):
             forwarded += ['--output', args.output]
         if args.resume:
             forwarded.append('--resume')
+        if args.resume_from:
+            forwarded += ['--resume-from', args.resume_from]
         if args.check_config:
             forwarded.append('--check-config')
         return run_ssis(forwarded)
@@ -59,7 +62,8 @@ def main(argv=None):
         }))
         return
     if 'repetitions' in cfg or args.resume:
-        repeat(cfg, mode, Path(args.output or cfg['output']), resume=args.resume)
+        repeat(cfg, mode, Path(args.output or cfg['output']),
+               resume=args.resume, source=args.resume_from)
     else:
         execute(cfg, mode, Path(args.output or cfg["output"]))
 

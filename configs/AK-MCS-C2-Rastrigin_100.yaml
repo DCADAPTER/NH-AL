@@ -1,0 +1,96 @@
+# P15: Jaber, Chabridon & Mougeot (2026), AK-MCS-C2, configured on modified Rastrigin.
+# Checked against supplied PDF: Sections 3.1-3.3, Eqs.(12)-(17) and (26)-(31); Section 4.3, Table 5.
+profile: metamodel_demo
+mode: reference
+seed: 20261015
+repetitions: 100                      # rep_001..rep_100; increase and use --resume to append
+output: runs/AK-MCS-C2
+resources:
+  processors: 12
+reference:
+  id: P15
+  name: AK-MCS-C2
+  doi: 10.48550/arXiv.2606.20191
+  source_pdf: citations/P15 AK-MCS-C2.pdf
+  implementation: ordinary_kriging_ak_mcs_c2_user_design
+  conformal_equations_verified: true
+  paper_reproduction_verified: false
+  paper_example:
+    section: '3.1-3.3, Eqs.(12)-(17), (26)-(31); 4.3, Table 5'
+    mc_size: 60000
+    conformal_alpha: 0.10
+    epsilon_stop: 0.001
+  deviations:
+    - Independent adaptive and evaluation MC sets with holdout C2 stopping match the AK-MCS-U comparison protocol.
+    - User requests 2D modified Rastrigin with 10-point Optimal LHD initial design matching AK-MCS-U.yaml.
+    - Python uses OrdinaryKriging with closed-form LOO predictors Eqs.(12)-(14) and Jackknife+ conformal intervals Eq.(16).
+    - Seed, MC expansion increment, call/population caps and optional NH are framework settings.
+problem:
+  factory: g:Problem
+  type: rastrigin
+  dimension: 100
+  threshold: 150
+  search_bound: null
+initial_design:
+  size: 50                            # Configurable number of initial true evaluations
+  method: optimal_lhd
+  seed: 20261026                      # Independent from NH and MC RNG streams
+  restarts: 8
+  iterations: 2000
+  input_file: null                    # Replay: designs/rastrigin_olhd10_seed20261026.json
+metamodel:
+  factory: metamodels.ordinary_kriging:OrdinaryKriging
+  # Eqs.(12)-(16): closed-form LOO predictors and Jackknife+ (J+GP) conformal intervals.
+  kernel: additive
+  isotropic: true
+  theta: 15.0                         # 1D Rastrigin wavelength scale for additive RBF
+  theta_bounds: [0.5, 100.0]
+  nugget: 1.0e-6                      # Numerical regularization, not observation noise
+  optimize: true
+  optimize_every: 10
+  optimizer_restarts: 1               # Fast 1D isotropic boxmin search
+  batch_size: 4096
+  conformal_alpha: 0.1                # Target miscoverage alpha = 0.10 (90% nominal coverage)
+  conformal_variant: J+GP             # J+GP (Eq. 16) or J-minmax-GP (Eq. 17)
+  conformal_varepsilon: 1.0e-12       # Variance floor varepsilon > 0 in Eq. (15)
+acquisition:
+  factory: adaptive:C2Acquisition
+  type: C2
+  direction: max
+sampling:
+  factory: adaptive:BatchedPoolSelector
+  population: independent             # Fixed adaptive set; integration restores shared S
+  pool_size: 1000000                     # Adaptive set size (seed + 55)
+  min_distance: 1.0e-6
+nh:
+  factory: nh:NestedHamiltonianPrototype
+  status: illustrative_not_verified_user_NH
+  dt: 0.03
+  steps: 15
+  max_paths: 4
+  max_depth: 1                       # Parent + terminal local-search children
+  max_retries: 6
+  mass: 1
+  temperature: 0.2
+  energy_tolerance: 0.001
+  child:
+    method: lbfgsb                   # hamiltonian for the existing comparison variant
+    radius: 0.5                      # Half-width in input coordinates, centered at each trough
+    maxiter: 30
+    maxfun: 80                       # Hard cap on child energy/gradient evaluation pairs
+    maxls: 20
+    ftol: 1.0e-12
+    gtol: 1.0e-6
+evaluation:
+  factory: evaluation:PluginMCEvaluation
+  integration_size: 1000000            # Independent evaluation set (seed + 22)
+  audit_size: 1                      # Unused by the population stopping plugin
+  max_true_calls: 600                # Operational cap; not a convergence condition
+  population_increment: 1000000        # Added only after learning converges but MC CoV fails
+  max_population_size: 2000000       # Operational cap for CoV-driven expansion
+  stop:
+    factory: stop.AK-MCS-C2:Stop
+    population_mode: holdout         # shared requires sampling.population=integration
+    epsilon_stop: 0.001              # Eq.(31): certified failure probability gap threshold
+    max_mc_cov: 0.05                  # MC precision check
+

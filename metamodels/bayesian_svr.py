@@ -9,7 +9,7 @@ from scipy.optimize import minimize
 from scipy.spatial.distance import cdist
 from threadpoolctl import threadpool_limits
 
-from .base import ArrayModel, integer, positive
+from .base import ArrayModel, additive_rbf, additive_rbf_grad, integer, positive
 from .contracts import Prediction
 
 
@@ -22,20 +22,39 @@ class BayesianSVR(ArrayModel):
         self.loss = cfg.get('loss', 'least_squares')
         if self.loss not in ('least_squares', 'epsilon_squared'):
             raise ValueError('loss must be least_squares or epsilon_squared')
+        kernel_aliases = {'gaussian': 'product', 'additive_gaussian': 'additive'}
+        raw_kernel = str(cfg.get('kernel', 'product'))
+        self.kernel = kernel_aliases.get(raw_kernel, raw_kernel)
+        if self.kernel not in ('product', 'additive'):
+            raise ValueError('kernel must be product or additive')
+        self.isotropic = bool(cfg.get('isotropic', False))
         self.regularization = positive(cfg.get('lambda', 1000), 'lambda')
         self.epsilon = positive(cfg.get('epsilon', .01), 'epsilon', allow_zero=True)
         self.jitter = positive(cfg.get('jitter', 1e-10), 'jitter')
         self.batch_size = integer(cfg.get('batch_size', 4096), 'batch_size')
         self.optimizer_maxfev = integer(cfg.get('optimizer_maxfev', 150), 'optimizer_maxfev')
+        lbfgs_iters = cfg.get('map_lbfgs_maxiter', (10000, 50000))
+        self.map_lbfgs_maxiter = tuple(integer(v, 'map_lbfgs_maxiter') for v in lbfgs_iters)
+        if not self.map_lbfgs_maxiter:
+            raise ValueError('map_lbfgs_maxiter must be nonempty')
+        self.restart_on_underfit = bool(cfg.get('restart_on_underfit', False))
+        self.restart_every = int(cfg.get('restart_every', 0))
+        if self.restart_every < 0:
+            raise ValueError('restart_every must be nonnegative')
+        self.optimize_every = integer(cfg.get('optimize_every', 1), 'optimize_every')
         scale = cfg.get('response_scale')  # Saved initial mean for iteration replay.
         self.response_scale = None if scale is None else positive(scale, 'response_scale')
 
     def _kernel(self, x, z, theta):
+        if self.kernel == 'additive':
+            return additive_rbf(x, z, theta)
         return np.exp(-cdist(x*np.sqrt(theta), z*np.sqrt(theta), 'sqeuclidean'))
 
     def _fit_parameters(self, parameters, y):
-        theta = np.exp(parameters[:self.dimension])
-        lam = np.exp(parameters[self.dimension])
+        n_theta = 1 if self.isotropic else self.dimension
+        raw_theta = np.exp(parameters[:n_theta])
+        theta = np.full(self.dimension, float(raw_theta[0])) if self.isotropic else raw_theta
+        lam = np.exp(parameters[n_theta])
         eps = np.exp(parameters[-1]) if self.loss == 'epsilon_squared' else 0.
         K = self._kernel(self.X, self.X, theta)
         K.flat[::len(K)+1] += self.jitter
@@ -106,7 +125,8 @@ class BayesianSVR(ArrayModel):
                     gradient = np.r_[v[:-1]-lam*L.T@excess, -lam*excess.sum()]
                     return value, gradient
                 start = np.r_[L.T@ls_coef, ls_bias]
-                for maxiter in (10000, 50000):
+                prev_fun = np.inf
+                for maxiter in self.map_lbfgs_maxiter:
                     result = minimize(objective, start, jac=True, method='L-BFGS-B',
                                       options={'maxiter': maxiter, 'ftol': 1e-12, 'gtol': 1e-10})
                     residual = y-L@result.x[:-1]-result.x[-1]
@@ -115,6 +135,9 @@ class BayesianSVR(ArrayModel):
                         2*len(y))
                     if valid:
                         break
+                    if abs(prev_fun - result.fun) <= 1e-12*max(1., abs(prev_fun)):
+                        break
+                    prev_fun = float(result.fun)
                     start = result.x
             residual = y-K@coef-b
             expected = lam*np.sign(residual)*np.maximum(np.abs(residual)-eps, 0.)
@@ -153,15 +176,26 @@ class BayesianSVR(ArrayModel):
         theta = np.broadcast_to(self.cfg.get('theta', 1.), (self.dimension,)).astype(float)
         if not np.isfinite(theta).all() or (theta <= 0).any():
             raise ValueError('theta must be finite and positive')
-        start = np.log(np.r_[theta, self.cfg.get('lambda', 1000)])
+        n_theta = 1 if self.isotropic else self.dimension
+        theta_param = np.array([float(np.mean(theta))]) if self.isotropic else theta
+        start = np.log(np.r_[theta_param, self.cfg.get('lambda', 1000)])
         if self.loss == 'epsilon_squared':
             configured_epsilon = self.cfg.get('epsilon', .01)
             if configured_epsilon == 0:
                 raise ValueError('epsilon_squared requires epsilon > 0; use least_squares for zero')
             start = np.r_[start, np.log(configured_epsilon)]
         configured_start = start.copy()
-        start = getattr(self, '_previous_parameters', start)
-        ranges = [self.cfg.get('theta_bounds', [1e-3, 100.])]*self.dimension
+        prev = getattr(self, '_previous_parameters', None)
+        has_previous = prev is not None
+        if prev is not None:
+            if len(prev) == len(configured_start):
+                start = prev
+            elif self.isotropic and len(prev) == self.dimension + len(configured_start) - 1:
+                start = np.r_[prev[0], prev[self.dimension:]]
+        optimize_enabled = bool(self.cfg.get('optimize', True))
+        should_optimize = optimize_enabled and (
+            not has_previous or self.optimize_every == 1 or len(x) % self.optimize_every == 0)
+        ranges = [self.cfg.get('theta_bounds', [1e-3, 100.])]*n_theta
         ranges += [self.cfg.get('lambda_bounds', [1., 1e8])]
         if self.loss == 'epsilon_squared':
             ranges += [self.cfg.get('epsilon_bounds', [1e-5, .5])]
@@ -174,13 +208,14 @@ class BayesianSVR(ArrayModel):
         try:
             best_value, state = self._fit_parameters(start, y)
         except RuntimeError:
-            if not self.cfg.get('optimize', True) or np.array_equal(start, configured_start):
+            if not optimize_enabled or np.array_equal(start, configured_start):
                 raise
             # A stale MAP active set can fail KKT at the previous optimum.
-            # Retry from the configured hyperparameters before Powell explores.
+            # Retry from the configured hyperparameters and re-optimize immediately.
             start = np.clip(configured_start, bounds[:, 0], bounds[:, 1])
             best_value, state = self._fit_parameters(start, y)
             warm_start_rejected = True
+            should_optimize = True
         best_parameters = start.copy()
         initial_evidence = best_value
         evaluations = 0
@@ -195,21 +230,42 @@ class BayesianSVR(ArrayModel):
                 best_value, state, best_parameters = value, candidate, parameters.copy()
             return value
         result = None
-        if self.cfg.get('optimize', True):
+        configured_restart_used = False
+        if should_optimize:
             result = minimize(objective, start, method='Powell', bounds=bounds,
                               options={'maxfev': self.optimizer_maxfev, 'xtol': 1e-4, 'ftol': 1e-6})
+            clipped_configured = np.clip(configured_start, bounds[:, 0], bounds[:, 1])
+            if not np.allclose(start, clipped_configured):
+                cur_theta, cur_lam, cur_eps = state[0], state[1], state[2]
+                underfit = self.restart_on_underfit and (
+                    cur_lam < 50.0
+                    or (self.loss == 'epsilon_squared' and cur_eps > 0.05)
+                    or float(np.min(cur_theta)) < 0.2
+                )
+                periodic = self.restart_every > 0 and (len(x) % self.restart_every == 0)
+                if underfit or periodic:
+                    configured_restart_used = True
+                    prev_best = best_value
+                    restart_result = minimize(
+                        objective, clipped_configured, method='Powell', bounds=bounds,
+                        options={'maxfev': self.optimizer_maxfev, 'xtol': 1e-4, 'ftol': 1e-6})
+                    if best_value < prev_best:
+                        result = restart_result
         self._previous_parameters = best_parameters
         self.theta, self.regularization, self.epsilon, self.bias, self.coef, active, self.factor, map_gap = state
         self.support_X = x[active]
         self.support_coef = self.coef[active]
         self._finish([self.theta, self.regularization, self.epsilon, self.bias, self.coef,
-                      self.response_scale], loss=self.loss, theta=self.theta.tolist(),
+                      self.response_scale], loss=self.loss, kernel=self.kernel,
+                     isotropic=self.isotropic, theta=self.theta.tolist(),
                      regularization_lambda=float(self.regularization), epsilon=float(self.epsilon),
                      response_scale=self.response_scale, support_vectors=int(active.sum()),
                      negative_log_evidence=best_value, initial_negative_log_evidence=initial_evidence,
                      map_duality_gap=map_gap,
                      optimizer_evaluations=evaluations,
+                     optimization_skipped=optimize_enabled and not should_optimize,
                      warm_start_rejected=warm_start_rejected,
+                     configured_restart_used=configured_restart_used,
                      optimizer_success=bool(result.success) if result is not None else None,
                      replay_parameters={'theta': self.theta.tolist(),
                                         'lambda': float(self.regularization),
@@ -240,7 +296,9 @@ class BayesianSVR(ArrayModel):
         fields = {}
         if gradient:
             k = self._kernel(x[None, :], self.support_X, self.theta)[0]
-            dk = -2*self.theta*(x-self.support_X)*k[:, None]
+            dk = (additive_rbf_grad(x, self.support_X, self.theta)
+                  if self.kernel == 'additive'
+                  else -2*self.theta*(x-self.support_X)*k[:, None])
             dm = dk.T@self.support_coef*self.response_scale
             dv = (-2*dk.T@cho_solve(self.factor, k)*self.response_scale**2
                   if self.factor is not None else np.zeros(self.dimension))

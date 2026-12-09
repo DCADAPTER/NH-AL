@@ -1,6 +1,7 @@
 """P01 AK-MCS-EFF population learning check and MC precision check."""
 import math
 from metamodels.base import positive
+from stop import unobserved_population
 
 
 class Stop:
@@ -18,16 +19,18 @@ class Stop:
         self.max_mc_cov = positive(cfg["max_mc_cov"], "stop.max_mc_cov")
 
     def evaluate(self, model, acquisition, population, metrics):
-        if not population:
+        if len(population) == 0:
             raise ValueError("AK-MCS-EFF requires a nonempty MC population")
-        observed = {tuple(x) for x in getattr(model, "X", ())}
-        unobserved = (population if self.requires_independent_population else
-                      [x for x in population if tuple(x) not in observed])
+        unobserved, predictions = unobserved_population(
+            model, population, metrics, self.requires_independent_population)
         maximum = 0.0
         if unobserved:
-            score_many = getattr(acquisition, "score_many", None)
-            scores = (score_many(unobserved) if callable(score_many) else
-                      (acquisition.score(x) for x in unobserved))
+            if predictions is not None:
+                scores = acquisition.score_from_moments(predictions["mean"], predictions["variance"])
+            else:
+                score_many = getattr(acquisition, "score_many", None)
+                scores = (score_many(unobserved) if callable(score_many) else
+                          (acquisition.score(x) for x in unobserved))
             maximum = -math.inf
             for value in scores:
                 if not math.isfinite(value) or value < 0:

@@ -1,0 +1,52 @@
+발견한 반복 30개 중 완료된 paired 반복 30개.
+워크플로우: B-LS-SVR-MCS; 모델: {'factory': 'metamodels.bayesian_svr:BayesianSVR', 'loss': 'least_squares', 'theta': [1.0, 1.0], 'theta_bounds': [0.001, 100.0], 'lambda': 1000.0, 'lambda_bounds': [1.0, 100000000.0], 'optimize': True, 'optimizer_maxfev': 150, 'jitter': 1e-10, 'batch_size': 4096, 'seed': 20261015}
+비교 체크포인트 및 paired 반복 수:
+  10 calls: 30/30 pairs
+  50 calls: 30/30 pairs
+  100 calls: 30/30 pairs
+  150 calls: 30/30 pairs
+  200 calls: 30/30 pairs
+  250 calls: 30/30 pairs
+  300 calls: 30/30 pairs
+  350 calls: 30/30 pairs
+  400 calls: 30/30 pairs
+  450 calls: 25/30 pairs; 제외: rep_001, rep_013, rep_017, rep_021, rep_026
+  500 calls: 5/30 pairs; 제외: rep_001, rep_002, rep_003, rep_005, rep_006, rep_007, rep_008, rep_011, rep_012, rep_013, rep_014, rep_015, rep_016, rep_017, rep_018, rep_020, rep_021, rep_022, rep_023, rep_024, rep_025, rep_026, rep_027, rep_028, rep_029
+  542 calls: 1/30 pairs; 제외: rep_001, rep_002, rep_003, rep_004, rep_005, rep_006, rep_007, rep_008, rep_010, rep_011, rep_012, rep_013, rep_014, rep_015, rep_016, rep_017, rep_018, rep_019, rep_020, rep_021, rep_022, rep_023, rep_024, rep_025, rep_026, rep_027, rep_028, rep_029, rep_030
+전체 반복이 공유하는 평가용 g: 1,060,000 calls; 1.98s
+rep_001: evaluated 20 snapshots
+rep_002: evaluated 20 snapshots
+rep_003: evaluated 21 snapshots
+rep_004: evaluated 22 snapshots
+rep_005: evaluated 20 snapshots
+rep_006: evaluated 22 snapshots
+rep_007: evaluated 21 snapshots
+rep_008: evaluated 20 snapshots
+rep_009: evaluated 24 snapshots
+rep_010: evaluated 23 snapshots
+rep_011: evaluated 21 snapshots
+rep_012: evaluated 20 snapshots
+rep_013: evaluated 20 snapshots
+rep_014: evaluated 22 snapshots
+rep_015: evaluated 22 snapshots
+rep_016: evaluated 20 snapshots
+rep_017: evaluated 19 snapshots
+rep_018: evaluated 21 snapshots
+rep_019: evaluated 23 snapshots
+rep_020: evaluated 20 snapshots
+rep_021: evaluated 20 snapshots
+rep_022: evaluated 21 snapshots
+rep_023: evaluated 21 snapshots
+rep_024: evaluated 21 snapshots
+rep_025: evaluated 20 snapshots
+rep_026: evaluated 21 snapshots
+rep_027: evaluated 22 snapshots
+rep_028: evaluated 21 snapshots
+rep_029: evaluated 22 snapshots
+rep_030: evaluated 23 snapshots
+최대 분석 가능 호출 수: 542 true calls; paired n=1/30
+완료: 30 paired 반복 × 12 공통 호출 시점. 결과: C:\Users\user\Desktop\LAB\NH-AL\NH-AL\artifacts\analyze\ABSVR-LS
+Pf relative error / identical test: NH−Ref 평균=-3.3417 pp; NH 승/무/패=1/0/0
+Failure-region error: NH−Ref 평균=-0.2417 pp; NH 승/무/패=1/0/0
+Missed failures (FNR): NH−Ref 평균=-3.3417 pp; NH 승/무/패=1/0/0
+실제 오류를 우선 해석하고, 제공되는 경우에만 평균 Phi(-U)를 Gaussian 가정하의 모델 내부 진단으로 사용하세요.

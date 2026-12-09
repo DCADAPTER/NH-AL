@@ -1,7 +1,9 @@
 """Numerical validation, preprocessing and reproducible fitted-state identity."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
+import os
 import numpy as np
 
 
@@ -16,6 +18,42 @@ def integer(value, name, minimum=1):
     if isinstance(value, bool) or int(value) != value or int(value) < minimum:
         raise ValueError(f"{name} must be an integer >= {minimum}")
     return int(value)
+
+
+def additive_rbf(x, z, theta, block=256):
+    """Mean 1D Gaussian RBF kernel: (1/d) * sum_j exp(-theta_j * (x_j - z_j)^2)."""
+    n, d = x.shape
+    m = len(z)
+    out = np.zeros((n, m), dtype=float)
+
+    def _compute_block(start):
+        stop = min(start + block, n)
+        sub = out[start:stop]
+        buf = np.empty((stop - start, m), dtype=float)
+        xs = x[start:stop]
+        for j in range(d):
+            np.subtract(xs[:, j:j+1], z[:, j:j+1].T, out=buf)
+            np.square(buf, out=buf)
+            buf *= -theta[j]
+            np.exp(buf, out=buf)
+            sub += buf
+
+    starts = range(0, n, block)
+    workers = min(os.cpu_count() or 1, len(starts))
+    if workers > 1 and n * m * d >= 2_000_000:
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            list(executor.map(_compute_block, starts))
+    else:
+        for start in starts:
+            _compute_block(start)
+    out /= d
+    return out
+
+
+def additive_rbf_grad(x, z, theta):
+    """Gradient d/dx_j of additive_rbf(x, z, theta) for single point x, shape (m, d)."""
+    diff = x - z
+    return (-2.0 * theta / len(theta)) * diff * np.exp(-theta * (diff * diff))
 
 
 class ArrayModel:

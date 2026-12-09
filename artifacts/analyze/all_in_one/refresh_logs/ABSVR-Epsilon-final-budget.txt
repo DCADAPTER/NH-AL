@@ -1,0 +1,33 @@
+발견한 반복 10개 중 완료된 paired 반복 10개.
+워크플로우: ABSVR-Epsilon-final; 모델: {'factory': 'metamodels.bayesian_svr:BayesianSVR', 'loss': 'epsilon_squared', 'epsilon': 0.01, 'epsilon_bounds': [1e-05, 0.5], 'theta': [1.0, 1.0], 'theta_bounds': [0.001, 100.0], 'lambda': 1000.0, 'lambda_bounds': [1.0, 1000000.0], 'optimize': True, 'optimizer_maxfev': 1500, 'map_lbfgs_maxiter': [500, 2000], 'restart_on_underfit': True, 'restart_every': 10, 'jitter': 1e-10, 'batch_size': 4096, 'seed': 20261015}
+비교 체크포인트 및 paired 반복 수:
+  10 calls: 10/10 pairs
+  50 calls: 10/10 pairs
+  100 calls: 10/10 pairs
+  150 calls: 10/10 pairs
+  200 calls: 10/10 pairs
+  250 calls: 10/10 pairs
+  300 calls: 10/10 pairs
+  350 calls: 10/10 pairs
+  400 calls: 10/10 pairs
+  450 calls: 10/10 pairs
+  500 calls: 10/10 pairs
+  550 calls: 10/10 pairs
+  600 calls: 10/10 pairs
+전체 반복이 공유하는 평가용 g: 1,060,000 calls; 3.02s
+rep_001: evaluated 26 snapshots
+rep_002: evaluated 26 snapshots
+rep_003: evaluated 26 snapshots
+rep_004: evaluated 26 snapshots
+rep_005: evaluated 26 snapshots
+rep_006: evaluated 26 snapshots
+rep_007: evaluated 26 snapshots
+rep_008: evaluated 26 snapshots
+rep_009: evaluated 26 snapshots
+rep_010: evaluated 26 snapshots
+최대 분석 가능 호출 수: 600 true calls; paired n=10/10
+완료: 10 paired 반복 × 13 공통 호출 시점. 결과: c:\Users\user\Desktop\LAB\NH-AL\NH-AL\artifacts\analyze\ABSVR-Epsilon-final-budget
+Pf relative error / identical test: NH−Ref 평균=-0.0318 pp; NH 승/무/패=6/1/3
+Failure-region error: NH−Ref 평균=-0.0067 pp; NH 승/무/패=8/0/2
+Missed failures (FNR): NH−Ref 평균=-0.0568 pp; NH 승/무/패=7/2/1
+실제 오류를 우선 해석하고, 제공되는 경우에만 평균 Phi(-U)를 Gaussian 가정하의 모델 내부 진단으로 사용하세요.

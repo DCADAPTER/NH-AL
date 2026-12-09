@@ -77,6 +77,8 @@ class PluginMCEvaluation(BudgetMCEvaluation):
     population, metrics). It returns stop/converged/stop_reason and optionally
     expand_population. Resource budgets remain the evaluator's responsibility.
     """
+    reuse_population_predictions = False
+
     def __init__(self, cfg, integration, audit):
         super().__init__(cfg, integration, audit)
         from metamodels.base import integer
@@ -91,19 +93,31 @@ class PluginMCEvaluation(BudgetMCEvaluation):
         self.requires_independent_population = getattr(self.stop_plugin, "requires_independent_population", False)
         self.population_increment = integer(cfg["population_increment"], "population_increment")
         self.max_population_size = integer(cfg["max_population_size"], "max_population_size")
-        if not integration or len(integration) > self.max_population_size:
+        if len(self.integration) == 0 or len(self.integration) > self.max_population_size:
             raise ValueError("Require 0 < integration_size <= max_population_size")
 
     def evaluate(self, model, acquisition, n_calls):
         if acquisition.kind not in self.supported_acquisition_kinds:
             raise CompatibilityError("Stop plugin does not support this acquisition")
         start = time.perf_counter()
-        moments = (model.predict_moments(self.integration)
-                   if getattr(self.stop_plugin, 'uses_prediction_moments', False) else None)
+        predictions = None
+        predictor = getattr(model, "predict_population", None)
+        if self.reuse_population_predictions and callable(predictor) and (
+                acquisition.kind == "c2" or
+                callable(getattr(acquisition, "score_from_moments", None))):
+            predictions = predictor(self.integration, conformal=acquisition.kind == "c2",
+                                    variant=getattr(acquisition, "variant", None))
+        moments = None
+        if predictions is not None:
+            moments = (predictions["mean"], predictions["variance"])
+        elif getattr(self.stop_plugin, 'uses_prediction_moments', False):
+            moments = model.predict_moments(self.integration)
         metrics = _mc_metrics(model, self.integration, moments)
-        decision = (self.stop_plugin.evaluate(model, acquisition, self.integration, metrics,
+        stop_metrics = (dict(metrics, _population_predictions=predictions)
+                        if predictions is not None else metrics)
+        decision = (self.stop_plugin.evaluate(model, acquisition, self.integration, stop_metrics,
                                               moments=moments) if moments is not None else
-                    self.stop_plugin.evaluate(model, acquisition, self.integration, metrics))
+                    self.stop_plugin.evaluate(model, acquisition, self.integration, stop_metrics))
         decision.setdefault("expand_population", False)
         if not decision["converged"]:
             if n_calls >= self.cfg["max_true_calls"]:

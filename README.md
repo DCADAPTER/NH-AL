@@ -7,6 +7,18 @@ NH refiner and evaluation policy. The execution path is:
          -> model.fit -> evaluation -> Reference selection -> optional NH
          -> selected true g evaluation -> repeat / save results
 
+## Project directory
+
+| Task | Open |
+|---|---|
+| Configure and run an experiment | [Method configs](configs/), [initial designs](designs/), [main runner](run.py), [SSIS runner](run_ssis.py) |
+| Find experiment results | [Local runs](runs/), [legacy runs](Legacy_runs/), [analysis outputs](artifacts/analyze/), [visualization outputs](artifacts/visualize/) |
+| Analyze results | [Main analysis](notebooks/Analyze.ipynb), [all-in-one analysis](notebooks/Analyze_all_in_one.ipynb), [bootstrap](notebooks/Analyze_bootstrap.ipynb), [NHSVM](notebooks/Analyze_NHSVM.ipynb), [hyperparameter collapse](notebooks/Analyze_hyperparameter_collapse.ipynb), [outward drift](notebooks/Analyze_outward_drift.ipynb) |
+| Explore plots and animations | [Visualization notebook](notebooks/Visualize.ipynb), [gradient-based search](notebooks/gradient_based_search_plot.ipynb), [BNN/PDD animation](notebooks/AL_BNN_PDD_2D_Animation.ipynb) |
+| Look up a method | [Method notes](docs/), [papers and reference notebook](citations/), [literature overview](docs/AL_30_Papers_Four_Module_NH_20261015.md), [paper registry](papers.yaml) |
+
+Open [notebooks](notebooks/) for analysis and visualization, and [figures](artifacts/figures/) for standalone PNG and SVG exports.
+
 ## File responsibilities
 
 | Path | Responsibility |
@@ -170,7 +182,7 @@ Judge NH by true g calls, final Pf error and total elapsed time.
 System/batch/noisy/time-dependent adapters still require their additional contracts.
 
 The literature and research design are documented in
-[the four-module reference document](AL_30_Papers_Four_Module_NH_20261015.md).
+[the four-module reference document](docs/AL_30_Papers_Four_Module_NH_20261015.md).
 
 
 

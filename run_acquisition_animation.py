@@ -2,6 +2,7 @@
 import importlib
 import json
 import math
+import subprocess
 import warnings
 from pathlib import Path
 
@@ -293,11 +294,13 @@ def iter_run_acquisition_frames(
 
 def render_run_acquisition_animation(
     run_dir, frame_step=1, grid_size=100, interval_ms=160, plot_bound=None,
-    plot_style=None,
+    plot_style=None, output_format="html",
 ):
-    """Render a self-contained HTML animation for either reference or NH runs."""
+    """Render HTML with external frames or an MP4 for reference or NH runs."""
     if isinstance(interval_ms, bool) or int(interval_ms) != interval_ms or interval_ms < 1:
         raise ValueError("interval_ms must be a positive integer")
+    if output_format not in ("html", "mp4"):
+        raise ValueError("output_format must be html or mp4")
     frames = list(iter_run_acquisition_frames(
         run_dir, frame_step=frame_step, grid_size=grid_size,
         plot_bound=plot_bound,
@@ -306,7 +309,7 @@ def render_run_acquisition_animation(
         raise RuntimeError("No animation frames could be reconstructed")
 
     import matplotlib.pyplot as plt
-    from matplotlib.animation import FuncAnimation
+    from matplotlib.animation import FFMpegWriter, FuncAnimation, HTMLWriter
 
     style = _plot_style(plot_style)
     acquisition_values = np.concatenate([
@@ -430,8 +433,47 @@ def render_run_acquisition_animation(
         fig, update, frames=len(frames), interval=int(interval_ms),
         blit=False, repeat=True, cache_frame_data=False,
     )
-    html = animation.to_jshtml()
+    output_path = Path(run_dir).expanduser().resolve() / f"acquisition_animation.{output_format}"
+    if output_format == "html":
+        animation.save(output_path, writer=HTMLWriter(
+            fps=1000 / int(interval_ms), embed_frames=False,
+        ))
+    else:
+        import matplotlib as mpl
+        from imageio_ffmpeg import get_ffmpeg_exe
+        with mpl.rc_context({"animation.ffmpeg_path": get_ffmpeg_exe()}):
+            animation.save(output_path, writer=FFMpegWriter(
+                fps=1000 / int(interval_ms), codec="libx264",
+                extra_args=["-pix_fmt", "yuv420p", "-crf", "20"],
+            ))
     plt.close(fig)
-    output_path = Path(run_dir).expanduser().resolve() / "acquisition_animation.html"
-    output_path.write_text(html, encoding="utf-8")
     return output_path
+
+
+def render_run_acquisition_videos(*args, **kwargs):
+    """Save separate acquisition and surrogate-response MP4s from one render."""
+    combined = render_run_acquisition_animation(*args, **kwargs, output_format="mp4")
+    return split_run_acquisition_video(combined)
+
+
+def split_run_acquisition_video(combined):
+    """Crop the two panels of an already rendered animation."""
+    from imageio_ffmpeg import get_ffmpeg_exe
+
+    combined = Path(combined)
+    _, config = load_run_config(combined.parent)
+    acquisition_name = str(config["acquisition"].get("type", "acquisition")).lower()
+    if not acquisition_name.isalnum():
+        acquisition_name = "acquisition"
+    outputs = {}
+    for name, filename, x in (("acquisition", f"{acquisition_name}_field.mp4", "0"),
+                              ("surrogate_mean", "surrogate_mean_field.mp4", "iw/2")):
+        path = combined.with_name(filename)
+        subprocess.run([
+            get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(combined),
+            "-vf", f"crop=iw/2:ih*0.95:{x}:ih*0.05",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
+            str(path),
+        ], check=True)
+        outputs[name] = path
+    return outputs

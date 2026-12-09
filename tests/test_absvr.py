@@ -178,6 +178,23 @@ class ABSVRTests(unittest.TestCase):
         self.assertEqual(result['pf_surrogate'], .5)
         self.assertEqual((result['pf_lower'], result['pf_upper']), (.5, .5))
 
+    def test_budget_only_ignores_absvr_convergence(self):
+        class Model:
+            capabilities = frozenset({'mean', 'epistemic_variance'})
+            def predict_moments(self, points):
+                return np.array([-2., 2.]), np.array([.001, .001])
+        class Acquisition:
+            kind = 'absvr_erf'
+        evaluator = PluginMCEvaluation({
+            'max_true_calls': 12, 'population_increment': 2, 'max_population_size': 2,
+            'stop': {'factory': 'stop.ABSVR:Stop', 'criterion': 'ci',
+                     'budget_only': True}}, [[0], [1]], [])
+        early = evaluator.evaluate(Model(), Acquisition(), 10)
+        final = evaluator.evaluate(Model(), Acquisition(), 12)
+        self.assertFalse(early['stop'])
+        self.assertEqual(final['stop_reason'], 'budget_exhausted')
+        self.assertFalse(final['converged'])
+
     def test_lhs_and_both_config_pipelines(self):
         p = NormalLHSProblem({'type': 'rastrigin', 'search_bound': None})
         samples = p.sample(random.Random(7), 100)
@@ -266,6 +283,35 @@ class ABSVRTests(unittest.TestCase):
             self.assertEqual(fitted_sizes, [12, 13])
             self.assertEqual(results[0]['summary']['fast_resumed_true_calls'], 12)
             self.assertEqual(len(observations(out/'rep_001/reference/g_calls.jsonl')), 13)
+
+    def test_underfit_and_periodic_configured_restart_and_lbfgs_cap(self):
+        cfg = {
+            'loss': 'epsilon_squared',
+            'theta': [1.0],
+            'lambda': 1000.0,
+            'lambda_bounds': [1.0, 1.0e6],
+            'epsilon': 0.01,
+            'epsilon_bounds': [1e-5, 0.5],
+            'optimizer_maxfev': 80,
+            'map_lbfgs_maxiter': [200, 500],
+            'restart_on_underfit': True,
+            'restart_every': 0,
+        }
+        m = BayesianSVR(cfg)
+        m.response_scale = float(self.y.mean())
+        # Inject a flat underfitting warm-start (small theta, small lambda, large epsilon).
+        m._previous_parameters = np.log([0.04, 4.0, 0.25])
+        m.fit(self.x, self.y)
+        self.assertTrue(m.training_log['configured_restart_used'])
+        self.assertLessEqual(m.training_log['negative_log_evidence'],
+                             m.training_log['initial_negative_log_evidence'])
+
+        # Periodic restart triggers deterministically when len(x) % restart_every == 0.
+        m_per = BayesianSVR(dict(cfg, restart_on_underfit=False, restart_every=len(self.x)))
+        m_per.response_scale = float(self.y.mean())
+        m_per._previous_parameters = np.log([2.0, 500.0, 0.005])
+        m_per.fit(self.x, self.y)
+        self.assertTrue(m_per.training_log['configured_restart_used'])
 
 
 if __name__ == '__main__':

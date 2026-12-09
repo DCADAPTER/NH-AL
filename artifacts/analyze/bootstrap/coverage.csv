@@ -1,0 +1,11 @@
+problem,experiment,terminal_pairs,reference_min_calls,reference_max_calls,nh_min_calls,nh_max_calls,completed_pairs,cached_pairs,terminal_cached_pairs,excluded_completed_pairs,pf_finite_pairs,pf_zero_excluded_pairs
+"{""dimension"":100,""factory"":""g:Problem"",""threshold"":150,""type"":""rastrigin""}",ABSVR-Epsilon-Rastrigin100,5,600,600,600,600,5,5,5,0,5,0
+"{""dimension"":100,""factory"":""g:Problem"",""threshold"":150,""type"":""rastrigin""}",ABSVR-SSIS-Epsilon-Rastrigin100,5,600,600,600,600,5,5,5,0,5,0
+"{""dimension"":100,""factory"":""g:Problem"",""threshold"":150,""type"":""rastrigin""}",AK-MCS-C2-Rastrigin100,5,600,600,600,600,5,5,5,0,5,0
+"{""dimension"":100,""factory"":""g:Problem"",""threshold"":150,""type"":""rastrigin""}",AK-MCS-EFF-Rastrigin100,5,600,600,600,600,5,5,5,0,5,0
+"{""dimension"":100,""factory"":""g:Problem"",""threshold"":150,""type"":""rastrigin""}",AK-MCS-U-Rastrigin100,7,600,600,600,600,7,7,7,0,7,0
+"{""dimension"":2,""factory"":""g:Problem"",""type"":""rastrigin""}",ABSVR-Epsilon,10,600,600,600,600,10,10,10,0,10,0
+"{""dimension"":2,""factory"":""g:Problem"",""type"":""rastrigin""}",ABSVR-SSIS-Epsilon,10,600,600,600,600,10,10,10,0,10,0
+"{""dimension"":2,""factory"":""g:Problem"",""type"":""rastrigin""}",AK-MCS-C2,100,10,600,10,600,100,100,100,0,99,1
+"{""dimension"":2,""factory"":""g:Problem"",""type"":""rastrigin""}",AK-MCS-EFF,100,600,600,600,600,100,100,100,0,100,0
+"{""dimension"":2,""factory"":""g:Problem"",""type"":""rastrigin""}",AK-MCS-U,67,10,600,10,600,67,67,67,0,66,1

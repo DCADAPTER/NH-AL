@@ -1,0 +1,11 @@
+{
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.expand": false,
+    "explorer.fileNesting.patterns": {
+        "Analyze.ipynb": "Analyze_*.ipynb",
+        "*.png": "${capture}.svg",
+        "run_ssis.py": "adaptive_ssis.py, sampling_ssis.py",
+        "replay.py": "replay_visualization.py",
+        "requirements.txt": "requirements-visualize.txt"
+    }
+}

@@ -69,14 +69,19 @@ class Pipeline:
         out = Path(out)
         saved_calls = saved_selection = saved_evaluations = None
         if resume_from is not None:
+            from experiments import budget_extension, resume_compatible
             source = Path(resume_from)
             saved_calls = [json.loads(s) for s in (source/'g_calls.jsonl').read_text(encoding='utf-8').splitlines()]
             saved_selection = [json.loads(s) for s in (source/'selection.jsonl').read_text(encoding='utf-8').splitlines()]
             saved_evaluations = [json.loads(s) for s in (source/'evaluation.jsonl').read_text(encoding='utf-8').splitlines()]
             expected = dict(cfg, mode=mode)
+            previous = json.loads((source/'effective_config.json').read_text(encoding='utf-8'))
+            if (len(saved_evaluations) == len(saved_selection)+1 and
+                    saved_evaluations[-1]['n_true_calls'] == len(saved_calls)):
+                saved_evaluations.pop()
             design = json.loads((source/'initial_design.json').read_text(encoding='utf-8'))
             fixed = json.loads((source/'fixed_samples.json').read_text(encoding='utf-8'))
-            if (json.loads((source/'effective_config.json').read_text(encoding='utf-8')) != expected or
+            if (not resume_compatible(previous, expected) and not budget_extension(previous, expected) or
                     design['X'] != self.initial_points or
                     fixed['integration'] != integration or
                     fixed.get('adaptive') != self.adaptive_population or
@@ -90,6 +95,9 @@ class Pipeline:
                     list(saved_calls) != list(replay)):
                 raise ValueError('Saved ABSVR checkpoint does not match the prepared run')
             shutil.copytree(source, out)
+            (out/'evaluation.jsonl').write_text(
+                ''.join(json.dumps(row)+'\n' for row in saved_evaluations), encoding='utf-8')
+            (out/'summary.json').unlink(missing_ok=True)
         else:
             out.mkdir(parents=True,exist_ok=False)
         (out/"effective_config.json").write_text(json.dumps(dict(cfg,mode=mode),indent=2),encoding="utf-8")
@@ -123,11 +131,14 @@ class Pipeline:
             iteration = len(saved_selection)
             records = saved_selection
             log = saved_evaluations[-1]['training_log']
-            model.response_scale = log['response_scale']
-            model._previous_parameters = np.log([
-                *log['theta'], log['regularization_lambda'], log['epsilon']]
-                if log['loss'] == 'epsilon_squared' else
-                [*log['theta'], log['regularization_lambda']])
+            if 'response_scale' in log:
+                model.response_scale = log['response_scale']
+                model._previous_parameters = np.log([
+                    *log['theta'], log['regularization_lambda'], log['epsilon']]
+                    if log['loss'] == 'epsilon_squared' else
+                    [*log['theta'], log['regularization_lambda']])
+            elif 'theta' in log:
+                model.theta = np.asarray(log['theta'], dtype=float)
             totals['evaluation_seconds'] = sum(row['evaluation_seconds'] for row in saved_evaluations)
             for key in ('candidate_seconds','reference_seconds','nh_seconds','rescore_seconds'):
                 totals[key] = sum(row[key] for row in records)
@@ -244,9 +255,9 @@ class Pipeline:
                  "final":metrics,"exact_pf":exact,
                  "abs_pf_error":abs(metrics["pf_surrogate"]-exact) if exact is not None else None,
                  "true_seconds":oracle.total_seconds,**totals,"wall_seconds":time.perf_counter()-start_run+self.preparation_seconds}
-        if oracle.n_calls < len(replay):
+        if oracle.n_calls < len(replay) and oracle.n_calls < cfg["evaluation"]["max_true_calls"]:
             raise ValueError("Resume stopped before consuming saved observations")
-        summary["replayed_true_calls"] = len(replay)
+        summary["replayed_true_calls"] = min(oracle.n_calls, len(replay))
         if saved_calls is not None:
             summary['fast_resumed_true_calls'] = len(saved_calls)
             summary['fit_seconds_scope'] = 'post_resume_only'
