@@ -40,6 +40,21 @@ def factory(spec, *args):
     return getattr(importlib.import_module(module), name)(*args)
 
 
+def write_training(out, X, Y, dimension):
+    with (out/"training.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow([f"x{i}" for i in range(dimension)] + ["g"])
+        writer.writerows([*x, y] for x, y in zip(X, Y))
+
+
+def sample_recipe(cfg):
+    sampling, evaluation, seed = cfg['sampling'], cfg['evaluation'], cfg['seed']
+    return dict(storage='seeded_problem_sample', problem=cfg['problem'],
+                integration_seed=seed+22, integration_size=evaluation['integration_size'],
+                adaptive_seed=seed+55, adaptive_size=sampling.get('pool_size', sampling.get('level_size')),
+                population_source='independent', audit_seed=seed+33, audit_size=evaluation.get('audit_size', 0))
+
+
 @dataclass
 class Pipeline:
     """A validated set of components for one Reference or NH run."""
@@ -83,8 +98,8 @@ class Pipeline:
             fixed = json.loads((source/'fixed_samples.json').read_text(encoding='utf-8'))
             if (not resume_compatible(previous, expected) and not budget_extension(previous, expected) or
                     design['X'] != self.initial_points or
-                    fixed['integration'] != integration or
-                    fixed.get('adaptive') != self.adaptive_population or
+                    (fixed != sample_recipe(cfg) if cfg.get('sample_storage') == 'seeded_problem_sample'
+                     else fixed['integration'] != integration or fixed.get('adaptive') != self.adaptive_population) or
                     len(saved_calls) < len(self.initial_points) or
                     len(saved_selection) != len(saved_calls)-len(self.initial_points) or
                     len(saved_evaluations) != len(saved_selection) or
@@ -122,6 +137,8 @@ class Pipeline:
         samples = {"integration": integration, "audit": audit}
         if self.adaptive_population is not None:
             samples["adaptive"] = self.adaptive_population
+        if cfg.get('sample_storage') == 'seeded_problem_sample':
+            samples = sample_recipe(cfg)
         (out/"fixed_samples.json").write_text(json.dumps(samples),encoding="utf-8")
         iteration=0
         if saved_calls is not None:
@@ -165,9 +182,16 @@ class Pipeline:
                     break
                 count = min(evaluator.population_increment,
                             evaluator.max_population_size - len(integration))
-                integration.extend(problem.sample(population_rng, count))
+                extra = problem.sample(population_rng, count)
+                if isinstance(integration, list):
+                    integration.extend(extra)
+                else:
+                    import numpy as np
+                    integration = evaluator.integration = np.concatenate((integration, extra))
                 # Recheck U and Pf on the enlarged population without fitting or calling g.
-                (out/"mc_population.json").write_text(json.dumps(integration),encoding="utf-8")
+                record = (dict(seed=seed+44, size=len(integration)-cfg['evaluation']['integration_size'])
+                          if cfg.get('sample_storage') == 'seeded_problem_sample' else integration)
+                (out/"mc_population.json").write_text(json.dumps(record),encoding="utf-8")
             if metrics["stop"]:
                 break
             # Independent RNG streams mean NH draws cannot change reference pools.
@@ -262,9 +286,7 @@ class Pipeline:
             summary['fast_resumed_true_calls'] = len(saved_calls)
             summary['fit_seconds_scope'] = 'post_resume_only'
             summary['wall_seconds_scope'] = 'post_resume_only'
-        with (out/"training.csv").open("w",newline="",encoding="utf-8") as f:
-            writer=csv.writer(f);writer.writerow([f"x{i}" for i in range(problem.d)]+["g"])
-            writer.writerows([*x,y] for x,y in zip(X,Y))
+        write_training(out, X, Y, problem.d)
         # Completion marker is published last, atomically.
         (out/"summary.tmp").write_text(json.dumps(summary,indent=2,allow_nan=False),encoding="utf-8")
         (out/"summary.tmp").replace(out/"summary.json")
@@ -341,7 +363,7 @@ def prepare_runs(cfg, mode):
         raise ValueError("Unsupported mode")
     modes = ("reference", "nh") if mode == "paired" else (mode,)
     pipelines = {name: prepare(cfg, name) for name in modes}
-    if mode == "paired":
+    if mode == "paired" and cfg.get('sample_storage') != 'seeded_problem_sample':
         # Copy exact coordinates; do not rely solely on matching RNG seeds.
         pipelines["nh"].initial_points = copy.deepcopy(pipelines["reference"].initial_points)
         pipelines["nh"].initial_metadata = copy.deepcopy(pipelines["reference"].initial_metadata)

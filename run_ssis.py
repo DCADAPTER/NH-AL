@@ -1,7 +1,6 @@
-"""Low-dimensional ABSVR-SSIS on the shared reliability problem."""
+"""Subset-level orchestration for ABSVR-SSIS on the shared reliability problem."""
 import argparse
 import json
-import math
 import random
 import shutil
 import time
@@ -10,19 +9,29 @@ from uuid import uuid4
 
 import numpy as np
 
-from g import Evaluator, Problem
+from g import Evaluator
 from adaptive_ssis import SSISLearningFunction
-from experiments import budget_extension, longer_observations, observations, repetition_config, resume_compatible, save_json
+from experiments import budget_extension, completed_summary, longer_observations, observations, repetition_config, resume_compatible, save_json
 from initial_design import initial_design
 from metamodels import create_metamodel
-from pipeline import factory, read_config
+from metamodels.bayesian_svr import BayesianSVR
+from pipeline import factory, read_config, sample_recipe, write_training
 
 
-def validate(cfg):
+def evaluation_config(cfg):
+    if 'evaluation' in cfg:
+        return cfg['evaluation']
+    return dict(factory='evaluation:SSISEvaluation', stop=cfg['stop'],
+                max_true_calls=cfg['max_true_calls'])
+
+
+def validate(cfg, model=None):
     if cfg['problem'].get('truncation_sigma') is not None or cfg['problem'].get('search_bound') is not None:
         raise ValueError('SSIS needs an untruncated standard-normal problem')
     model_cfg = cfg['metamodel']
-    if model_cfg.get('factory') != 'metamodels.bayesian_svr:BayesianSVR':
+    if model is None:
+        model = create_metamodel(model_cfg)
+    if not isinstance(model, BayesianSVR):
         raise ValueError('SSIS requires the BayesianSVR metamodel plugin')
     if model_cfg.get('loss') not in ('least_squares', 'epsilon_squared'):
         raise ValueError('SSIS BSVR loss must be least_squares or epsilon_squared')
@@ -34,9 +43,13 @@ def validate(cfg):
         raise ValueError('Require 0<p0<1, at least three level seeds, and positive IS size')
     if int(cfg['initial_design']['size']) < 2:
         raise ValueError('SSIS initial design requires at least two points')
-    if int(cfg['max_true_calls']) < int(cfg['initial_design']['size']):
+    evaluation = evaluation_config(cfg)
+    if int(evaluation['max_true_calls']) < int(cfg['initial_design']['size']):
         raise ValueError('True-call cap is smaller than initial design')
-    return Problem(cfg['problem'])
+    if 'integration_size' in evaluation and int(evaluation['integration_size']) < 1:
+        raise ValueError('integration_size must be positive')
+    problem_spec = {'factory': 'g:Problem', **cfg['problem']}
+    return factory(problem_spec, problem_spec)
 
 
 def _fast_resume_rows(source, cfg, replay, mode):
@@ -46,7 +59,8 @@ def _fast_resume_rows(source, cfg, replay, mode):
     try:
         source = Path(source)
         previous = json.loads((source/'effective_config.json').read_text(encoding='utf-8'))
-        current = dict(cfg)
+        previous.setdefault('mode', mode)
+        current = dict(cfg, mode=mode)
         ignore = ('output', 'repetitions', 'nh') if mode == 'reference' else ('output', 'repetitions')
         for key in ignore:
             previous.pop(key, None)
@@ -70,6 +84,10 @@ def _fast_resume_rows(source, cfg, replay, mode):
                 any(row['phase'] != 'learning' for row in evaluations) or
                 selections[-1]['n_true_calls'] != len(calls)):
             return None
+        if mode == 'nh':
+            state = json.loads((source/'nh_rng.json').read_text(encoding='utf-8'))
+            if state['selections'] != len(selections):
+                return None
         return calls, selections, evaluations
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -77,7 +95,14 @@ def _fast_resume_rows(source, cfg, replay, mode):
 
 def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
     started = time.perf_counter()
-    problem = validate(cfg)
+    model = create_metamodel(cfg['metamodel'])
+    problem = validate(cfg, model)
+    eval_cfg = evaluation_config(cfg)
+    seed = int(cfg['seed'])
+    integration = (np.asarray(problem.sample(random.Random(seed+22), eval_cfg['integration_size']))
+                   if 'integration_size' in eval_cfg else None)
+    evaluator = factory(eval_cfg, eval_cfg, integration)
+    stopper = evaluator.stop_plugin
     out = Path(out)
     saved = (_fast_resume_rows(resume_from, cfg, replay, mode)
              if resume_from is not None else None)
@@ -88,17 +113,19 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
     else:
         shutil.copytree(resume_from, out)
         (out/'summary.json').unlink(missing_ok=True)
-    (out/'effective_config.json').write_text(json.dumps(cfg, indent=2), encoding='utf-8')
-    seed = int(cfg['seed'])
+    save_json(out/'effective_config.json', dict(cfg, mode=mode))
     rng = np.random.default_rng(seed)
     oracle = Evaluator(problem, out/'g_calls.jsonl', replay=() if saved else replay)
+    points, design_meta = initial_design(cfg['initial_design'], problem, seed, [])
+    design = dict(design_meta, X=points)
     if saved is None:
-        X, design_meta = initial_design(cfg['initial_design'], problem, seed, [])
-        X = np.asarray(X)
-        Y = np.asarray([oracle.evaluate(x.tolist(), 0, 'initial') for x in X])
-        (out/'initial_design.json').write_text(json.dumps({'X': X.tolist(), **design_meta}, indent=2), encoding='utf-8')
+        save_json(out/'initial_design.json', design)
+        X = np.asarray(points)
+        Y = np.asarray([oracle.evaluate(x, 0, 'initial') for x in points])
     else:
         calls, selections, evaluations = saved
+        if [row['x'] for row in calls[:len(points)]] != points:
+            raise ValueError('SSIS checkpoint initial coordinates differ')
         X = np.asarray([row['x'] for row in calls])
         Y = np.asarray([row['y'] for row in calls])
         oracle.cache = {tuple(row['x']): row['y'] for row in calls}
@@ -106,11 +133,12 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
         oracle.total_seconds = sum(row['seconds'] for row in calls)
         (out/'evaluation.jsonl').write_text(
             ''.join(json.dumps(row)+'\n' for row in evaluations[:len(selections)]), encoding='utf-8')
+    save_json(out/'initial_design.json', dict(design, Y=Y[:len(points)].tolist()))
+    if integration is not None:
+        save_json(out/'fixed_samples.json', sample_recipe(cfg))
     # Match the independent adaptive pool RNG stream in the common pipeline.
     candidates = np.asarray(problem.sample(random.Random(seed+55), cfg['sampling']['level_size']))
-    model = create_metamodel(cfg['metamodel'])
     portfolio = factory(cfg['acquisition'], cfg['acquisition'])
-    stopper = factory(cfg['stop'], cfg['stop'])
     sampler = factory(cfg['sampling'], cfg['sampling'])
     refiner = factory(cfg['nh'], cfg['nh']) if mode == 'nh' else None
     nh_rng = random.Random(seed+77)
@@ -124,7 +152,8 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
     if saved is not None:
         iteration = len(selections)
         if mode == 'nh':
-            nh_rng = random.Random(seed+77+iteration)
+            state = json.loads((out/'nh_rng.json').read_text(encoding='utf-8'))['state']
+            nh_rng.setstate((state[0], tuple(state[1]), state[2]))
         history = evaluations[:iteration]
         total_fit_seconds = sum(row['fit_seconds'] for row in history)
         total_evaluation_seconds = sum(row['evaluation_seconds'] for row in history)
@@ -134,47 +163,35 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
         stopper.probabilities = [row['fraction'] for row in history]
         for _ in selections:
             rng.choice(len(candidates), min(len(candidates), portfolio.max_points), replace=False)
-        log = evaluations[-1]['training_log']
+        log = history[-1]['training_log']
         model.response_scale = log['response_scale']
         parameters = [*log['theta'], log['regularization_lambda']]
         if log['loss'] == 'epsilon_squared':
             parameters.append(log['epsilon'])
         model._previous_parameters = np.log(parameters)
-    while oracle.n_calls < int(cfg['max_true_calls']):
+    while oracle.n_calls < int(eval_cfg['max_true_calls']):
         fit_start = time.perf_counter()
         model.fit(X, Y)
         fit_seconds = time.perf_counter()-fit_start
         total_fit_seconds += fit_seconds
         evaluation_start = time.perf_counter()
-        mean, variance = model.predict_moments(candidates)
-        threshold = max(0.0, float(np.quantile(mean, p0)))
-        status = stopper.evaluate(threshold, mean, variance)
+        mean, variance, metrics = evaluator.evaluate(model, candidates, level, p0)
+        threshold = metrics['threshold']
         evaluation_seconds = time.perf_counter()-evaluation_start
         total_evaluation_seconds += evaluation_seconds
-        failures = int(np.count_nonzero(mean <= 0))
-        pf_mc = failures/len(candidates) if level == 1 else None
-        mc_se = math.sqrt(pf_mc*(1-pf_mc)/len(candidates)) if pf_mc is not None else None
         row = {'phase': 'learning', 'iteration': iteration, 'level': level,
-               'threshold': threshold, 'n_true_calls': oracle.n_calls,
-               'population_size': len(candidates), 'failure_count': failures,
-               'conditional_failure_fraction': failures/len(candidates),
-               'pf_surrogate': pf_mc,
-               'pf_estimator': 'original_normal_mc' if level == 1 else 'pending_final_is',
-               'mc_se_conditional_on_model': mc_se,
-               'mc_cov': mc_se/pf_mc if pf_mc else None,
+               'n_true_calls': oracle.n_calls,
                'fit_seconds': fit_seconds, 'evaluation_seconds': evaluation_seconds,
                'model_snapshot': model.snapshot,
                'model_capabilities': sorted(model.capabilities),
                'training_log': dict(model.training_log),
-               'stop_plugin': cfg['stop']['factory'],
-               'stop_reason': status['reason'], 'converged': status['stop'],
-               **status}
+               'stop_plugin': eval_cfg['stop']['factory'], **metrics}
         history.append(row)
         with (out/'evaluation.jsonl').open('a', encoding='utf-8') as stream:
             stream.write(json.dumps(row)+'\n')
-        if status['stop']:
+        if metrics['level_complete']:
             if threshold <= 0:
-                reason = status['reason']
+                reason = metrics['stop_reason']
                 break
             seed_count = max(3, int(round(p0*len(candidates))))
             seeds = candidates[np.argsort(mean)[:seed_count]]
@@ -203,6 +220,8 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
         with (out/'selection.jsonl').open('a', encoding='utf-8') as stream:
             stream.write(json.dumps({'iteration': iteration, 'level': level,
                                      'n_true_calls': oracle.n_calls, 'x': point,
+                                     'x_selected': point, 'x_selected_batch': [point],
+                                     'snapshot': model.snapshot, 'sampling_seconds': selection_seconds,
                                      'candidate_index': selected,
                                      'candidate_variance': float(point_variance[0]),
                                      'prediction': float(prediction[0]), 'y': observed,
@@ -212,67 +231,73 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
                                      'selection_seconds': selection_seconds,
                                      **info})+'\n')
         iteration += 1
+        if mode == 'nh':
+            save_json(out/'nh_rng.json', dict(selections=iteration, state=nh_rng.getstate()))
     # Refit after the last observation, including a budget-limited run.
     final_fit_start = time.perf_counter()
     model.fit(X, Y)
     final_fit_seconds = time.perf_counter()-final_fit_start
     total_fit_seconds += final_fit_seconds
-    mean = model.predict_moments(candidates)[0]
-    failures = candidates[mean <= 0]
-    is_start = time.perf_counter()
-    try:
-        estimate = (sampler.importance(model, failures, rng)
-                    if len(failures) >= 3 else None)
-    except Exception:
-        estimate = None
-    is_seconds = time.perf_counter()-is_start
+    evaluation_start = time.perf_counter()
+    metrics = evaluator.final(model, candidates, sampler, rng)
+    evaluation_seconds = time.perf_counter() - evaluation_start
+    total_evaluation_seconds += evaluation_seconds
     final_row = {'phase': 'final_is', 'iteration': iteration, 'level': level,
-                 'n_true_calls': oracle.n_calls, 'population_size': len(candidates),
-                 'failure_count': len(failures),
-                 'conditional_failure_fraction': len(failures)/len(candidates),
-                 'pf_surrogate': estimate['pf'] if estimate else None,
-                 'pf_estimator': 'subset_assisted_importance_sampling',
-                 'is_estimate': estimate, 'is_seconds': is_seconds,
-                 'is_status': 'estimated' if estimate else ('insufficient_failure_samples' if len(failures) < 3 else 'importance_sampling_failed'),
+                 **metrics, 'n_true_calls': oracle.n_calls, 'stop': True,
+                 'evaluation_seconds': evaluation_seconds,
                  'fit_seconds': final_fit_seconds, 'model_snapshot': model.snapshot,
                  'model_capabilities': sorted(model.capabilities),
                  'training_log': dict(model.training_log),
-                 'stop_plugin': cfg['stop']['factory'],
-                 'stop_reason': reason, 'converged': reason != 'max_true_calls'}
+                 'stop_plugin': eval_cfg['stop']['factory'],
+                 'stop_reason': 'budget_exhausted' if reason == 'max_true_calls' else reason,
+                 'converged': reason != 'max_true_calls'}
     with (out/'evaluation.jsonl').open('a', encoding='utf-8') as stream:
         stream.write(json.dumps(final_row)+'\n')
     method = ('ABSVR-SSIS-Epsilon' if cfg['metamodel']['loss'] == 'epsilon_squared'
               else 'ABSVR-SSIS-LS-adaptation')
     summary = {'method': method, 'paper_reproduction_verified': False,
-               'mode': mode,
+               'mode': mode, 'profile': cfg.get('profile', 'metamodel_demo'), 'target': problem.target,
+               'n_selected': oracle.n_calls-len(points), 'final': final_row,
+               'replayed_true_calls': min(oracle.n_calls, len(replay)),
                'fast_resumed_true_calls': len(replay) if saved is not None else 0,
                'n_true_calls': oracle.n_calls, 'levels': level, 'stop_reason': reason,
-               'converged': reason != 'max_true_calls', 'estimate': estimate,
-               'final_level_failure_fraction': float(np.mean(mean <= 0)),
+               'converged': final_row['converged'], 'estimate': metrics['is_estimate'],
+               'final_level_failure_fraction': metrics['conditional_failure_fraction'],
                'history_rows': len(history), 'fit_seconds': total_fit_seconds,
                'evaluation_seconds': total_evaluation_seconds,
                'selection_seconds': total_selection_seconds,
-               'is_seconds': is_seconds, 'true_seconds': oracle.total_seconds,
+               'is_seconds': metrics['is_seconds'], 'true_seconds': oracle.total_seconds,
                'wall_seconds': time.perf_counter()-started}
-    (out/'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
+    write_training(out, X, Y, problem.d)
+    save_json(out/'summary.json', summary)
     return summary
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Run low-dimensional ABSVR-SSIS')
+    parser = argparse.ArgumentParser(description='Run ABSVR-SSIS')
     parser.add_argument('--config', default='configs/ABSVR-SSIS-LS.yaml')
     parser.add_argument('--output')
-    parser.add_argument('--mode', choices=('reference', 'nh', 'paired'), default='reference')
+    parser.add_argument('--mode', choices=('reference', 'nh', 'paired'))
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--resume-from')
     parser.add_argument('--check-config', action='store_true')
     args = parser.parse_args(argv)
-    cfg = read_config(args.config)
+    return run_config(read_config(args.config), args)
+
+
+def run_config(cfg, args):
+    args.mode = args.mode or cfg.get('mode', 'reference')
     validate(cfg)
     modes = ('reference', 'nh') if args.mode == 'paired' else (args.mode,)
     if 'nh' in modes and 'nh' not in cfg:
         raise ValueError('NH mode requires an nh plugin in the SSIS config')
     if args.check_config:
+        spec = evaluation_config(cfg)
+        factory(spec, spec, None)
+        for key in ('acquisition', 'sampling'):
+            factory(cfg[key], cfg[key])
+        if 'nh' in modes:
+            factory(cfg['nh'], cfg['nh'])
         method = ('ABSVR-SSIS-Epsilon' if cfg['metamodel']['loss'] == 'epsilon_squared'
                   else 'ABSVR-SSIS-LS-adaptation')
         print(json.dumps({'valid': True, 'method': method,
@@ -308,7 +333,7 @@ def main(argv=None):
                 continue
             old = json.loads(effective.read_text(encoding='utf-8'))
             current = repetition_config(cfg, i)
-            for key in ('output', 'repetitions', 'nh'):
+            for key in ('output', 'repetitions', 'nh', 'mode'):
                 old.pop(key, None)
                 current.pop(key, None)
             if not resume_compatible(old, current):
@@ -329,7 +354,7 @@ def main(argv=None):
         for mode in modes:
             target = folder/mode
             if (target/'summary.json').exists():
-                result = json.loads((target/'summary.json').read_text(encoding='utf-8'))
+                result = completed_summary(target, one, mode)
                 print(f'[skip] {target}', flush=True)
             else:
                 saved = folder/f'.{mode}_replay.json'
@@ -352,7 +377,8 @@ def main(argv=None):
             results.append({'repetition': i+1, 'seed': one['seed'],
                             'output': str(target), 'summary': result})
             save_json(root/'results.json', results)
-            print(json.dumps({'repetition': i+1, 'mode': mode, **result}), flush=True)
+            print(json.dumps({'repetition': i+1, 'mode': mode, 'n_calls': result['n_true_calls'],
+                              'stop': result['stop_reason']}), flush=True)
 
 
 if __name__ == '__main__':

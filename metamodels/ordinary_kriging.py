@@ -10,7 +10,7 @@ import math
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
 from scipy.spatial.distance import cdist
-from .base import ArrayModel, additive_rbf, additive_rbf_grad, integer, positive
+from .base import ArrayModel, additive_kernel_backend, additive_rbf_grad, integer, positive
 from .contracts import Prediction
 
 
@@ -39,6 +39,7 @@ class OrdinaryKriging(ArrayModel):
         if self.kernel not in ('product', 'additive'):
             raise ValueError('kernel must be product or additive')
         self.isotropic = bool(cfg.get('isotropic', False))
+        self.additive_kernel = additive_kernel_backend(cfg)
         self.restarts = integer(cfg.get('optimizer_restarts', 2), 'optimizer_restarts', 0)
         self.batch_size = integer(cfg.get('batch_size', 4096), 'batch_size')
         self.conformal_alpha = float(cfg.get('conformal_alpha', 0.1))
@@ -55,7 +56,7 @@ class OrdinaryKriging(ArrayModel):
 
     def _corr(self, a, b, theta):
         if self.kernel == 'additive':
-            return additive_rbf(a, b, theta)
+            return self.additive_kernel(a, b, theta)
         return np.exp(-cdist(a * np.sqrt(theta), b * np.sqrt(theta), 'sqeuclidean'))
 
     def _corr_grad(self, z, r_vec):
@@ -205,6 +206,7 @@ class OrdinaryKriging(ArrayModel):
                      correlation=('mean(exp(-theta_j*delta_j**2))'
                                   if self.kernel == 'additive' else 'exp(-sum(theta_j*delta_j**2))'),
                      kernel=self.kernel, isotropic=self.isotropic,
+                     kernel_device=self.cfg.get('kernel_device', 'cpu'),
                      theta=self.theta.tolist(), beta=self.y_center+self.y_scale*self.beta,
                      process_variance=self.sigma2*self.y_scale**2,
                      estimation='profile_maximum_likelihood', objective=best_objective,

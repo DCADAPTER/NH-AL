@@ -56,6 +56,36 @@ def additive_rbf_grad(x, z, theta):
     return (-2.0 * theta / len(theta)) * diff * np.exp(-theta * (diff * diff))
 
 
+def additive_kernel_backend(cfg):
+    """Use CUDA for the additive kernel matrix, retaining the existing SciPy solvers."""
+    device = cfg.get('kernel_device', 'cpu')
+    if device == 'cpu':
+        return additive_rbf
+    if device != 'cuda' or cfg.get('kernel') not in ('additive', 'additive_gaussian'):
+        raise ValueError('kernel_device must be cpu, or cuda with an additive kernel')
+    import torch
+    if not torch.cuda.is_available():
+        raise RuntimeError('kernel_device=cuda requires CUDA-enabled PyTorch and a visible GPU')
+
+    def cuda_kernel(x, z, theta):
+        return torch_additive_rbf(x, z, theta, 'cuda')
+    return cuda_kernel
+
+
+def torch_additive_rbf(x, z, theta, device):
+    import torch
+    centers = torch.as_tensor(z, dtype=torch.float64, device=device)
+    scales = torch.as_tensor(theta, dtype=torch.float64, device=device)
+    result = np.empty((len(x), len(z)))
+    # Bound the (query, training, dimension) scratch tensor to about 64 MiB.
+    block = max(1, 8_000_000 // max(1, centers.numel()))
+    for start in range(0, len(x), block):
+        query = torch.as_tensor(x[start:start+block], dtype=torch.float64, device=device)
+        delta = query[:, None, :] - centers
+        result[start:start+block] = delta.square_().mul_(scales).neg_().exp_().mean(dim=2).cpu().numpy()
+    return result
+
+
 class ArrayModel:
     snapshot = None
 

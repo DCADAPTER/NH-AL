@@ -24,7 +24,7 @@ class Stop:
         unobserved, predictions = unobserved_population(
             model, population, metrics, self.requires_independent_population)
         maximum = 0.0
-        if unobserved:
+        if len(unobserved):
             if predictions is not None:
                 scores = acquisition.score_from_moments(predictions["mean"], predictions["variance"])
             else:
@@ -44,7 +44,7 @@ class Stop:
         reason = ("converged_holdout_eff" if self.requires_independent_population
                   else "converged_ak_mcs_eff")
         return {"population_mode": self.population_mode,
-                "population_max_eff": float(maximum) if unobserved else None,
+                "population_max_eff": float(maximum) if len(unobserved) else None,
                 "eff_scored_points": len(unobserved),
                 "learning_converged": learning, "mc_precision_met": precision,
                 "converged": converged, "stop": converged,

@@ -2,6 +2,7 @@
 import math
 import importlib
 import time
+import numpy as np
 from metamodels.contracts import CompatibilityError
 
 
@@ -22,6 +23,64 @@ def _mc_metrics(model, integration, moments=None):
             "mc_cov": se / pf if failures > 0 else None}
 
 
+class SSISEvaluation:
+    """Keep conditional subset diagnostics and the final importance estimate distinct."""
+
+    def __init__(self, cfg, integration):
+        self.integration = integration
+        spec = cfg['stop']
+        module, name = spec['factory'].split(':')
+        self.stop_plugin = getattr(importlib.import_module(module), name)(spec)
+
+    def holdout(self, model):
+        if self.integration is None:
+            return {}
+        metrics = _mc_metrics(model, self.integration)
+        return {'pf_holdout': metrics['pf_surrogate'], 'holdout_size': len(self.integration)}
+
+    def evaluate(self, model, candidates, level, p0):
+        mean, variance = model.predict_moments(candidates)
+        threshold = max(0., float(np.quantile(mean, p0)))
+        status = self.stop_plugin.evaluate(threshold, mean, variance)
+        if status.get('maximum_error') is not None and not np.isfinite(status['maximum_error']):
+            status['maximum_error'] = None
+        failures = int(np.count_nonzero(mean <= 0))
+        fraction = failures / len(mean)
+        metrics = (_mc_metrics(model, candidates, (mean, variance)) if level == 1 else
+                   dict(pf_surrogate=None, mc_se_conditional_on_model=None, mc_cov=None))
+        # An intermediate stop closes one subset level, not the experiment.
+        level_done = status['stop']
+        return mean, variance, {
+            **status, **metrics, **self.holdout(model), 'threshold': threshold,
+            'level_complete': level_done, 'stop': level_done and threshold == 0.,
+            'converged': level_done and threshold == 0., 'stop_reason': status['reason'],
+            'population_size': len(mean), 'failure_count': failures,
+            'conditional_failure_fraction': fraction,
+            'pf_estimator': 'original_normal_mc' if level == 1 else 'pending_final_is',
+        }
+
+    def final(self, model, candidates, sampler, rng):
+        mean = model.predict_moments(candidates)[0]
+        failures = candidates[mean <= 0]
+        estimate, error = None, None
+        start = time.perf_counter()
+        if len(failures) < max(3, candidates.shape[1] + 1):
+            status = 'insufficient_failure_samples'
+        else:
+            try:
+                estimate = sampler.importance(model, failures, rng)
+                status = 'estimated'
+            except (ValueError, np.linalg.LinAlgError) as exc:
+                status, error = 'importance_sampling_failed', str(exc)
+        return {'is_status': status, 'is_error': error, 'is_estimate': estimate,
+                'is_seconds': time.perf_counter() - start,
+                'pf_estimator': 'subset_assisted_importance_sampling',
+                'pf_surrogate': estimate['pf'] if estimate else None,
+                'population_size': len(mean), 'failure_count': len(failures),
+                'conditional_failure_fraction': len(failures) / len(mean),
+                **self.holdout(model)}
+
+
 class BudgetMCEvaluation:
     """Plug-in sign estimate; stop only at budget, with no convergence claim."""
     required_capabilities = frozenset()
@@ -30,6 +89,7 @@ class BudgetMCEvaluation:
     def __init__(self, cfg, integration, audit):
         self.cfg = cfg
         self.integration = integration
+        self.initial_integration_size = len(integration)
         self.audit = audit
         if int(cfg["max_true_calls"]) < 2:
             raise ValueError("max_true_calls must be >= 2")
@@ -124,6 +184,11 @@ class PluginMCEvaluation(BudgetMCEvaluation):
                 decision.update(stop=True, expand_population=False, stop_reason="budget_exhausted")
             elif decision["expand_population"] and len(self.integration) >= self.max_population_size:
                 decision.update(stop=True, expand_population=False, stop_reason="mc_population_limit")
+        if self.requires_independent_population:
+            holdout_pf = metrics["pf_surrogate"]
+            if len(self.integration) != self.initial_integration_size:
+                holdout_pf = _mc_metrics(model, self.integration[:self.initial_integration_size])["pf_surrogate"]
+            metrics.update(pf_holdout=holdout_pf, holdout_size=self.initial_integration_size)
         return {**metrics, **decision, "population_size": len(self.integration),
                 "stop_plugin": self.cfg["stop"]["factory"],
                 "evaluation_seconds": time.perf_counter() - start}

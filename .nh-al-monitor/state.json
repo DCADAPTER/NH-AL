@@ -1,0 +1,7 @@
+{
+  "git_head": "61c658c9dd610daf5c24e056f797f469b1798619",
+  "git_status_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "runs_fingerprint": "9d6cb7c0f883bd2b094144798feb815686267b1f5fbdd29d9a3aa8fc29ea3095",
+  "artifacts_fingerprint": "1896543db779ace8a625beedf0ff1ce78bfdf008da2d6cd54f716a7cf502b5de",
+  "last_review": "2026-12-10 자동점검: runs/ 재구성·U/C2 rep_019 제외+재번호 감지"
+}

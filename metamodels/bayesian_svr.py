@@ -9,7 +9,7 @@ from scipy.optimize import minimize
 from scipy.spatial.distance import cdist
 from threadpoolctl import threadpool_limits
 
-from .base import ArrayModel, additive_rbf, additive_rbf_grad, integer, positive
+from .base import ArrayModel, additive_kernel_backend, additive_rbf_grad, integer, positive
 from .contracts import Prediction
 
 
@@ -28,6 +28,7 @@ class BayesianSVR(ArrayModel):
         if self.kernel not in ('product', 'additive'):
             raise ValueError('kernel must be product or additive')
         self.isotropic = bool(cfg.get('isotropic', False))
+        self.additive_kernel = additive_kernel_backend(cfg)
         self.regularization = positive(cfg.get('lambda', 1000), 'lambda')
         self.epsilon = positive(cfg.get('epsilon', .01), 'epsilon', allow_zero=True)
         self.jitter = positive(cfg.get('jitter', 1e-10), 'jitter')
@@ -47,7 +48,7 @@ class BayesianSVR(ArrayModel):
 
     def _kernel(self, x, z, theta):
         if self.kernel == 'additive':
-            return additive_rbf(x, z, theta)
+            return self.additive_kernel(x, z, theta)
         return np.exp(-cdist(x*np.sqrt(theta), z*np.sqrt(theta), 'sqeuclidean'))
 
     def _fit_parameters(self, parameters, y):
@@ -258,6 +259,7 @@ class BayesianSVR(ArrayModel):
         self._finish([self.theta, self.regularization, self.epsilon, self.bias, self.coef,
                       self.response_scale], loss=self.loss, kernel=self.kernel,
                      isotropic=self.isotropic, theta=self.theta.tolist(),
+                     kernel_device=self.cfg.get('kernel_device', 'cpu'),
                      regularization_lambda=float(self.regularization), epsilon=float(self.epsilon),
                      response_scale=self.response_scale, support_vectors=int(active.sum()),
                      negative_log_evidence=best_value, initial_negative_log_evidence=initial_evidence,

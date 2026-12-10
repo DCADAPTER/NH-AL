@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.special import ndtr
 
-from metamodels.bayesian_svr import BayesianSVR
+from metamodels import create_metamodel
 
 
 def fneif(mean, sigma, threshold=0.):
@@ -90,7 +90,7 @@ class ErrorPortfolio:
             if i is None:
                 errors.append(float('inf'))
                 continue
-            pseudo = BayesianSVR(dict(model.cfg, **replay))
+            pseudo = create_metamodel(dict(model.cfg, **replay))
             try:
                 pseudo.fit(np.vstack([X, candidates[i]]), np.r_[Y, mean[i]])
             except RuntimeError as exc:
@@ -116,7 +116,8 @@ class ErrorPortfolio:
             chosen = 0 if choices[0] is not None else next(i for i, choice in enumerate(choices)
                                                            if choice is not None)
         return choices[chosen], {'learning_function': self.names[chosen],
-                                 'pseudo_errors': errors, 'pseudo_fit_failures': failed,
+                                 'pseudo_errors': [e if e is not None and np.isfinite(e) else None
+                                                   for e in errors], 'pseudo_fit_failures': failed,
                                  'reward_fallback': not valid.any(),
                                  'rewards': self.rewards.tolist()}
 

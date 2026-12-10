@@ -57,7 +57,7 @@ class Stop:
             raise ValueError("AK-MCS-C2 requires a nonempty MC population")
         unobserved, predictions = unobserved_population(
             model, population, metrics, self.requires_independent_population)
-        if unobserved:
+        if len(unobserved):
             if predictions is None:
                 lower, upper = self._bounds(model, acquisition, unobserved)
             else:

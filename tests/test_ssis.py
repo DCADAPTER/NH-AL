@@ -77,7 +77,7 @@ class SSISTests(unittest.TestCase):
 
         portfolio = ErrorPortfolio({'reward_sample_size': 3})
         candidates = np.array([[-1.], [0.], [1.]])
-        with patch('adaptive_ssis.BayesianSVR', BrokenPseudo):
+        with patch('adaptive_ssis.create_metamodel', BrokenPseudo):
             chosen, info = portfolio.select(
                 Trained(), np.array([[2.]]), np.array([2.]), candidates,
                 np.array([-1., 0., 1.]), np.ones(3), 0., np.random.default_rng(1))
@@ -103,7 +103,7 @@ class SSISTests(unittest.TestCase):
 
         portfolio = ErrorPortfolio({'reward_sample_size': 3})
         candidates = np.array([[-1.], [0.], [1.]])
-        with patch('adaptive_ssis.BayesianSVR', SafePseudo):
+        with patch('adaptive_ssis.create_metamodel', SafePseudo):
             _, info = portfolio.select(
                 Trained(), np.array([[2.]]), np.array([2.]), candidates,
                 np.array([-1., 0., 1.]), np.ones(3), 0., np.random.default_rng(1))
@@ -300,6 +300,26 @@ class SSISTests(unittest.TestCase):
             self.assertEqual(
                 [(row['x'], row['y']) for row in observations(clean/'g_calls.jsonl')],
                 [(row['x'], row['y']) for row in observations(resumed/'g_calls.jsonl')])
+
+    def test_nh_fast_resume_restores_random_stream(self):
+        cfg = read_config('configs/ABSVR-SSIS-Epsilon.yaml')
+        cfg['sampling'].update(level_size=300, p0=.02, is_size=50)
+        cfg['metamodel']['optimize'] = False
+        cfg['nh'].update(steps=2, max_paths=2, max_depth=0)
+        cfg['max_true_calls'] = 12
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run_one(cfg, root/'prefix', mode='nh')
+            replay = observations(root/'prefix/g_calls.jsonl')
+            cfg['max_true_calls'] = 14
+            run_one(cfg, root/'full', mode='nh')
+            run_one(cfg, root/'resume', mode='nh', replay=replay, resume_from=root/'prefix')
+            for name in ('g_calls.jsonl', 'nh_rng.json'):
+                if name == 'nh_rng.json':
+                    self.assertEqual((root/'full'/name).read_bytes(), (root/'resume'/name).read_bytes())
+                else:
+                    self.assertEqual([r['x'] for r in observations(root/'full'/name)],
+                                     [r['x'] for r in observations(root/'resume'/name)])
 
     def test_negative_quantile_threshold_is_clamped_to_zero_for_selection_and_nh(self):
         cfg = read_config('configs/ABSVR-SSIS-Epsilon-fixed.yaml')

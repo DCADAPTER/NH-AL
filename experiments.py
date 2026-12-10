@@ -2,6 +2,8 @@
 import copy
 import json
 import math
+import os
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -27,7 +29,15 @@ def repetition_config(cfg, index):
 def save_json(path, value):
     temporary = path.with_suffix('.tmp')
     temporary.write_text(json.dumps(value, indent=2, allow_nan=False), encoding='utf-8')
-    temporary.replace(path)
+    # Windows indexers can briefly hold the destination without FILE_SHARE_DELETE.
+    for attempt in range(6):
+        try:
+            temporary.replace(path)
+            return
+        except PermissionError:
+            if os.name != 'nt' or attempt == 5:
+                raise
+            time.sleep(0.05 * 2**attempt)
 
 
 def observations(path):
@@ -98,6 +108,21 @@ def longer_observations(first, second):
     return first if len(first) >= len(second) else second
 
 
+def completed_summary(target, cfg, mode):
+    summary = json.loads((target/'summary.json').read_text(encoding='utf-8'))
+    design = cfg['initial_design']
+    if str(design.get('input_file', '')).endswith('.npz'):
+        import numpy as np
+        effective = json.loads((target/'effective_config.json').read_text(encoding='utf-8'))
+        recorded = json.loads((target/'initial_design.json').read_text(encoding='utf-8'))
+        with np.load(design['input_file'], allow_pickle=False) as archive:
+            points = archive[str(design['seed'])]
+        if (effective['seed'] != cfg['seed'] or summary['mode'] != mode
+                or not np.array_equal(recorded['X'], points)):
+            raise ValueError(f'Completed repetition has a different seed, mode or initial design: {target}')
+    return summary
+
+
 def repeat(cfg, mode, out, resume=False, source=None):
     count = integer(cfg.get('repetitions', 1), 'repetitions')
     out = Path(out)
@@ -127,13 +152,14 @@ def repeat(cfg, mode, out, resume=False, source=None):
     summaries = []
     for i in range(count):
         pipelines = first if i == 0 else prepare_runs(repetition_config(cfg, i), mode)
+        first = None
         folder = out/f'rep_{i+1:03d}'
         folder.mkdir(exist_ok=True)
         for name, pipeline in pipelines.items():
             target = folder/name
             completed = target/'summary.json'
             if completed.exists():
-                summary = json.loads(completed.read_text(encoding='utf-8'))
+                summary = completed_summary(target, pipeline.config, name)
                 print(f'[skip] {target}', flush=True)
             else:
                 saved = folder/f'.{name}_replay.json'

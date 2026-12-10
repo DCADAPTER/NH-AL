@@ -95,6 +95,18 @@ class Problem:
             return (antiderivative(upper)-antiderivative(lower))/(2*half_width)
         return None
 
+class ArrayNormalProblem(Problem):
+    """Generate large MC arrays in blocks, preserving Problem.sample's exact RNG stream."""
+
+    def sample(self, rng, n, search=False):
+        import numpy as np
+        points = np.empty((n, self.d))
+        for start in range(0, n, 4096):
+            block = points[start:start+4096]
+            block[:] = super().sample(rng, len(block), search)
+        return points
+
+
 class NormalLHSProblem(Problem):
     """Same true g, with untruncated normal LHS populations (P32, Section 3.1.2)."""
 

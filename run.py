@@ -8,9 +8,44 @@ from metamodels import list_metamodels
 from pipeline import DEFAULT_CONFIG, ROOT, execute, prepare_runs, read_config
 
 
+COMPARISON_METHODS = ('AK-MCS-EFF', 'AK-MCS-U', 'AK-MCS-C2', 'ABSVR-Epsilon',
+                      'ABSVR-SSIS-Epsilon')
+
+
+def comparison_config(method, dimension):
+    if method not in COMPARISON_METHODS or dimension not in (2, 100):
+        raise ValueError('Choose one of the five comparison methods and dimension 2 or 100')
+    suffix = '-Rastrigin_100' if dimension == 100 else ('-final' if method.startswith('ABSVR') else '')
+    cfg = read_config(ROOT / 'configs' / f'{method}{suffix}.yaml')
+    size = 10 if dimension == 2 else 50
+    population = 60_000 if dimension == 2 else 1_000_000
+    cfg.update(seed=20261015, repetitions=30, mode='paired',
+               output=f'runs/comparison_v1/rastrigin{dimension}d/{method}')
+    cfg['problem'] = dict(factory='g:Problem', type='rastrigin', dimension=dimension,
+                          threshold=10 if dimension == 2 else 150, search_bound=None)
+    cfg['initial_design'] = dict(size=size, seed=20261026, method='optimal_lhd',
+                                 input_file=f'designs/rastrigin{dimension}d_olhd30.npz')
+    cfg['metamodel']['kernel_device'] = 'cpu' if dimension == 2 else 'cuda'
+    if dimension == 100:
+        cfg['metamodel'].update(kernel='additive', isotropic=True)
+        cfg['problem']['factory'] = 'g:ArrayNormalProblem'
+        cfg['sample_storage'] = 'seeded_problem_sample'
+    if method == 'ABSVR-SSIS-Epsilon':
+        cfg['sampling']['level_size'] = population
+        cfg['evaluation'] = dict(factory='evaluation:SSISEvaluation', stop=cfg.pop('stop'),
+                                 max_true_calls=cfg.pop('max_true_calls'))
+    else:
+        cfg['sampling']['pool_size'] = population
+    cfg['evaluation'].update(integration_size=population, max_true_calls=600)
+    return cfg
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Run a configured adaptive-learning method")
-    parser.add_argument("--config", default=str(DEFAULT_CONFIG))
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--config", default=str(DEFAULT_CONFIG))
+    source.add_argument("--comparison", choices=COMPARISON_METHODS)
+    parser.add_argument("--dimension", type=int, choices=(2, 100))
     parser.add_argument("--mode", choices=["reference", "nh", "paired"], default=None)
     parser.add_argument("--output", default=None)
     parser.add_argument("--resume", action="store_true", help="Resume a repeated experiment")
@@ -37,19 +72,13 @@ def main(argv=None):
             print(json.dumps(found, ensure_ascii=False, indent=2))
         return
 
-    cfg = read_config(args.config)
+    if bool(args.comparison) != bool(args.dimension):
+        parser.error('--comparison and --dimension must be supplied together')
+    cfg = (comparison_config(args.comparison, args.dimension) if args.comparison
+           else read_config(args.config))
     if cfg.get('sampling', {}).get('factory') == 'sampling_ssis:SSISSampler':
-        from run_ssis import main as run_ssis
-        forwarded = ['--config', args.config, '--mode', args.mode or 'reference']
-        if args.output:
-            forwarded += ['--output', args.output]
-        if args.resume:
-            forwarded.append('--resume')
-        if args.resume_from:
-            forwarded += ['--resume-from', args.resume_from]
-        if args.check_config:
-            forwarded.append('--check-config')
-        return run_ssis(forwarded)
+        from run_ssis import run_config
+        return run_config(cfg, args)
     mode = args.mode or cfg["mode"]
     from experiments import repeat, repetition_config
     if args.check_config:

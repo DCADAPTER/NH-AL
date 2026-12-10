@@ -1,4 +1,5 @@
 """Reproducible initial designs and explicit saved-coordinate replay."""
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -55,9 +56,18 @@ def initial_design(cfg, problem, seed, population, population_labels=None):
             'minimum_class_fraction requires method=random_from_mc_population'
         )
     if cfg.get('input_file'):
-        raw = json.loads(Path(cfg['input_file']).read_text(encoding='utf-8-sig'))
+        path = Path(cfg['input_file'])
+        if path.suffix == '.npz':
+            with np.load(path, allow_pickle=False) as archive:
+                if str(design_seed) not in archive:
+                    raise ValueError(f'No design for seed {design_seed} in {path}')
+                raw = {'X': archive[str(design_seed)]}
+        else:
+            raw = json.loads(path.read_text(encoding='utf-8-sig'))
         points = np.asarray(raw['X'], dtype=float)
         metadata = {'method': 'saved_coordinates', 'input_file': str(cfg['input_file'])}
+        if path.suffix == '.npz':
+            metadata['seed'] = design_seed
         if minimum_class_fraction is not None:
             if 'Y' not in raw:
                 raise ValueError(
@@ -199,4 +209,6 @@ def initial_design(cfg, problem, seed, population, population_labels=None):
         raise ValueError('Initial coordinates must be finite and match configured size and dimension')
     if len(np.unique(points, axis=0)) != n or not all(problem.admissible(x) for x in points):
         raise ValueError('Initial coordinates must be distinct and admissible')
+    metadata['coordinates_sha256'] = hashlib.sha256(
+        np.ascontiguousarray(points, dtype='<f8').tobytes()).hexdigest()
     return points.tolist(), metadata

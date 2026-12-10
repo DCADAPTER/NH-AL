@@ -28,7 +28,7 @@ class Stop:
             model, population, metrics, self.requires_independent_population)
         minimum = math.inf
         scores = ()
-        if unobserved:
+        if len(unobserved):
             if predictions is not None:
                 scores = acquisition.score_from_moments(predictions["mean"], predictions["variance"])
             else:
@@ -45,7 +45,7 @@ class Stop:
         converged = learning and precision
         reason = "converged_holdout_u" if self.requires_independent_population else "converged_ak_mcs_u"
         return {"population_mode": self.population_mode,
-                "population_min_u": float(minimum) if unobserved else None,
+                "population_min_u": float(minimum) if len(unobserved) else None,
                 "u_scored_points": len(unobserved), "learning_converged": learning,
                 "mc_precision_met": precision, "converged": converged,
                 "stop": converged,

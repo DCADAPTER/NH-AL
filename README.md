@@ -188,6 +188,8 @@ The literature and research design are documented in
 
 ## AK-MCS-U / modified Rastrigin (P01)
 
+The five-method, 30-pair CPU/GPU comparison uses frozen repetition designs and a shared holdout. See [Rastrigin comparison protocol](docs/rastrigin_comparison.md).
+
 ```powershell
 python run.py --config configs/AK-MCS-U.yaml --check-config
 python run.py --config configs/AK-MCS-U.yaml --mode paired --output runs/rastrigin_pair_01
