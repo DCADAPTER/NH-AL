@@ -148,8 +148,6 @@ def prepare_method(method, dimension):
     if not manifest.exists():
         save_json(manifest, baseline)
     legacy_folder = 'Rastrigin10_A_5_c_5' if dimension == 2 else 'Rastrigin100_A_0_15_c_5'
-    if method == 'ABSVR-SSIS-Epsilon' or (method == 'AK-MCS-U' and dimension == 100):
-        legacy_folder = 'Misconditioned'
     legacy = Path('runs')/legacy_folder/(method if dimension == 2 else method+'-Rastrigin100')
     for i in range(cfg['repetitions']):
         one = repetition_config(cfg, i)

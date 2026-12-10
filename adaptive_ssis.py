@@ -78,6 +78,12 @@ class ErrorPortfolio:
         used = {tuple(row) for row in X}
         choices = []
         for score in scores:
+            if len(score):
+                best = int(np.argmax(score))
+                if np.count_nonzero(score == score[best]) == 1 and tuple(candidates[best]) not in used:
+                    choices.append(best)
+                    continue
+            # Preserve the original ordering when the best score ties or is already used.
             order = np.argsort(score)[::-1]
             choices.append(next((int(i) for i in order if tuple(candidates[i]) not in used), None))
         if all(i is None for i in choices):
@@ -128,20 +134,23 @@ class SSISLearningFunction:
     def __init__(self, model, name, threshold):
         self.model, self.name, self.threshold = model, name, threshold
 
-    def energy(self, x):
-        mean, variance = self.model.predict_moments(np.asarray(x, dtype=float)[None, :])
-        sigma = np.sqrt(variance[0])
+    def _energies(self, points):
+        mean, variance = self.model.predict_moments(points)
+        sigma = np.sqrt(variance)
         if self.name == 'U':
-            score = -abs(mean[0]-self.threshold)/sigma
+            return np.abs(mean-self.threshold)/sigma
         elif self.name == 'FNEIF':
-            score = fneif(mean[0], sigma, self.threshold)
-        else:
-            score = entropy_h(mean[0], sigma, self.threshold)
-        return -float(score)
+            return -fneif(mean, sigma, self.threshold)
+        return -entropy_h(mean, sigma, self.threshold)
+
+    def energy(self, x):
+        return float(self._energies(np.asarray(x, dtype=float)[None, :])[0])
 
     def energy_gradient(self, x):
         x = np.asarray(x, dtype=float)
         step = 1e-4
-        return [(self.energy(x+np.eye(len(x))[i]*step)
-                 -self.energy(x-np.eye(len(x))[i]*step))/(2*step)
-                for i in range(len(x))]
+        shifts = np.eye(len(x))*step
+        if getattr(self.model, 'cfg', {}).get('kernel_device') == 'cuda':
+            energies = self._energies(np.concatenate((x+shifts, x-shifts)))
+            return ((energies[:len(x)]-energies[len(x):])/(2*step)).tolist()
+        return [(self.energy(x+s)-self.energy(x-s))/(2*step) for s in shifts]

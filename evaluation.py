@@ -176,7 +176,7 @@ class PluginMCEvaluation(BudgetMCEvaluation):
         stop_metrics = (dict(metrics, _population_predictions=predictions)
                         if predictions is not None else metrics)
         decision = (self.stop_plugin.evaluate(model, acquisition, self.integration, stop_metrics,
-                                              moments=moments) if moments is not None else
+                                              moments=moments) if getattr(self.stop_plugin, 'uses_prediction_moments', False) else
                     self.stop_plugin.evaluate(model, acquisition, self.integration, stop_metrics))
         decision.setdefault("expand_population", False)
         if not decision["converged"]:
@@ -187,7 +187,10 @@ class PluginMCEvaluation(BudgetMCEvaluation):
         if self.requires_independent_population:
             holdout_pf = metrics["pf_surrogate"]
             if len(self.integration) != self.initial_integration_size:
-                holdout_pf = _mc_metrics(model, self.integration[:self.initial_integration_size])["pf_surrogate"]
+                if moments is not None:
+                    holdout_pf = float(np.mean(moments[0][:self.initial_integration_size] <= 0))
+                else:
+                    holdout_pf = _mc_metrics(model, self.integration[:self.initial_integration_size])["pf_surrogate"]
             metrics.update(pf_holdout=holdout_pf, holdout_size=self.initial_integration_size)
         return {**metrics, **decision, "population_size": len(self.integration),
                 "stop_plugin": self.cfg["stop"]["factory"],

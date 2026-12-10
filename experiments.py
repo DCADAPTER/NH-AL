@@ -108,6 +108,37 @@ def longer_observations(first, second):
     return first if len(first) >= len(second) else second
 
 
+def kriging_checkpoint_ready(folder, pipeline, replay):
+    """Resume a fixed-population comparison only at a complete observation boundary."""
+    cfg = pipeline.config
+    if (cfg.get('sample_storage') != 'seeded_problem_sample' or
+            cfg['problem'].get('factory') != 'g:ArrayNormalProblem' or
+            cfg['evaluation'].get('factory') != 'evaluation:PluginMCEvaluation' or
+            cfg['evaluation']['stop']['factory'] not in
+            ('stop.AK-MCS-EFF:Stop', 'stop.AK-MCS-U:Stop', 'stop.AK-MCS-C2:Stop') or
+            (folder/'mc_population.json').exists()):
+        return False
+    initial = len(pipeline.initial_points)
+    try:
+        def rows(name):
+            return [json.loads(line) for line in (folder/name).read_text(encoding='utf-8').splitlines()]
+        selections = rows('selection.jsonl')
+        evaluations = rows('evaluation.jsonl')
+        if not selections or len(selections) != len(replay) - initial:
+            return False
+        if len(evaluations) == len(selections) + 1 and evaluations[-1]['n_true_calls'] == len(replay):
+            evaluations.pop()  # The pipeline reevaluates the pending iteration.
+        return (len(evaluations) == len(selections) and rows('g_calls.jsonl') == replay and
+                all(ev['iteration'] == sel['iteration'] == i and ev['n_true_calls'] == initial+i
+                    and ev['population_size'] == cfg['evaluation']['integration_size']
+                    and ev['model_snapshot'] == sel['snapshot'] and ev['training_log']['theta']
+                    and sel['x_selected'] == call['x'] and call['iteration'] == i+1
+                    and call['role'] == 'selected'
+                    for i, (ev, sel, call) in enumerate(zip(evaluations, selections, replay[initial:]))))
+    except (FileNotFoundError, json.JSONDecodeError, KeyError):
+        return False
+
+
 def completed_summary(target, cfg, mode):
     summary = json.loads((target/'summary.json').read_text(encoding='utf-8'))
     design = cfg['initial_design']
@@ -190,7 +221,9 @@ def repeat(cfg, mode, out, resume=False, source=None):
                         if factory_name == 'metamodels.ordinary_kriging:OrdinaryKriging':
                             old_cfg = json.loads((candidate/'effective_config.json').read_text(encoding='utf-8'))
                             old_opt_every = int(old_cfg.get('metamodel', {}).get('optimize_every', 1))
-                            if old_opt_every == new_opt_every:
+                            if old_opt_every == new_opt_every and not (
+                                    old_cfg == dict(pipeline.config, mode=name) and
+                                    kriging_checkpoint_ready(candidate, pipeline, replay)):
                                 continue
                         fast_source = candidate
                         break
@@ -199,7 +232,8 @@ def repeat(cfg, mode, out, resume=False, source=None):
                         (source_run/'selection.jsonl').exists() and
                         (source_run/'selection.jsonl').stat().st_size):
                     fast_source = source_run
-                print(f'[run {i+1}/{count}] {name}; reuse {len(replay)} g calls', flush=True)
+                action = 'restore checkpoint at' if fast_source is not None else 'reuse'
+                print(f'[run {i+1}/{count}] {name}; {action} {len(replay)} g calls', flush=True)
                 summary = pipeline.run(target, replay=replay, resume_from=fast_source)
             summaries.append(dict(repetition=i+1, seed=pipeline.config['seed'],
                                   output=str(target), summary=summary))

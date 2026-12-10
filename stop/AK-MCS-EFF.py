@@ -1,5 +1,6 @@
 """P01 AK-MCS-EFF population learning check and MC precision check."""
 import math
+import numpy as np
 from metamodels.base import positive
 from stop import unobserved_population
 
@@ -31,11 +32,16 @@ class Stop:
                 score_many = getattr(acquisition, "score_many", None)
                 scores = (score_many(unobserved) if callable(score_many) else
                           (acquisition.score(x) for x in unobserved))
-            maximum = -math.inf
-            for value in scores:
-                if not math.isfinite(value) or value < 0:
+            if isinstance(scores, np.ndarray):
+                if not np.isfinite(scores).all() or np.any(scores < 0):
                     raise ValueError("EFF scores must be finite and nonnegative")
-                maximum = max(maximum, float(value))
+                maximum = float(scores.max())
+            else:
+                maximum = -math.inf
+                for value in scores:
+                    if not math.isfinite(value) or value < 0:
+                        raise ValueError("EFF scores must be finite and nonnegative")
+                    maximum = max(maximum, float(value))
         learning = bool(maximum <= self.max_eff)
         cov = metrics["mc_cov"]
         precision = bool(cov is not None and math.isfinite(cov) and

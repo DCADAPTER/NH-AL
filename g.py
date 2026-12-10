@@ -98,6 +98,14 @@ class Problem:
 class ArrayNormalProblem(Problem):
     """Generate large MC arrays in blocks, preserving Problem.sample's exact RNG stream."""
 
+    def admissible_many(self, points):
+        import numpy as np
+        if points.ndim != 2 or points.shape[1] != self.d:
+            return np.zeros(len(points), dtype=bool)
+        if math.isinf(self.bound):
+            return np.isfinite(points).all(axis=1)
+        return ((points >= -self.bound) & (points <= self.bound)).all(axis=1)
+
     def sample(self, rng, n, search=False):
         import numpy as np
         points = np.empty((n, self.d))
