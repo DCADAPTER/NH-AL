@@ -202,7 +202,7 @@ class ABSVRTests(unittest.TestCase):
                                       np.repeat(np.arange(100)[:, None], 2, axis=1))
         self.assertEqual(samples, p.sample(random.Random(7), 100))
         for name in ('LS', 'Epsilon'):
-            cfg = read_config(ROOT/f'configs/ABSVR-{name}.yaml')
+            cfg = read_config(ROOT/f'configs/rastrigin_2d/ABSVR-{name}.yaml')
             self.assertEqual(cfg['problem']['factory'], 'g:Problem')
             self.assertIsNone(cfg['problem']['search_bound'])
             self.assertEqual(cfg['initial_design']['method'], 'optimal_lhd')
@@ -244,7 +244,7 @@ class ABSVRTests(unittest.TestCase):
 
     def test_replay_restores_fitted_hyperparameters_and_initial_mean(self):
         for name in ('LS', 'Epsilon'):
-            cfg = read_config(ROOT/f'configs/ABSVR-{name}.yaml')
+            cfg = read_config(ROOT/f'configs/rastrigin_2d/ABSVR-{name}.yaml')
             cfg['sampling']['pool_size'] = 32
             cfg['evaluation'].update(integration_size=32, max_true_calls=12)
             cfg['evaluation']['stop']['epsilon2'] = 1e-12
@@ -258,7 +258,7 @@ class ABSVRTests(unittest.TestCase):
                                            pipeline.model.predict_moments([[.3, -.2], [1., 1.]]), atol=1e-9)
 
     def test_interrupted_absvr_resumes_after_last_completed_iteration(self):
-        cfg = read_config(ROOT/'configs/ABSVR-Epsilon.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_2d/ABSVR-Epsilon.yaml')
         cfg['repetitions'] = 1
         cfg['initial_design'].update(restarts=1, iterations=10)
         cfg['sampling']['pool_size'] = 32

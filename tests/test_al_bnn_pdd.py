@@ -226,7 +226,7 @@ class ALBNNPDDTests(unittest.TestCase):
         self.assertEqual(thresholded_acquisition.score_calls, 2)
 
     def test_truncated_normal_problem_and_initial_design(self):
-        cfg = read_config(ROOT / "configs/AL-BNN-PDD.yaml")
+        cfg = read_config(ROOT / "configs/rastrigin_2d/AL-BNN-PDD.yaml")
         problem = Problem(cfg["problem"])
         self.assertEqual(problem.input_distribution,
                          "truncated_standard_normal_independent")
@@ -259,7 +259,7 @@ class ALBNNPDDTests(unittest.TestCase):
             )
 
     def test_config_and_paired_pipeline_execution(self):
-        cfg = read_config(ROOT / "configs/AL-BNN-PDD.yaml")
+        cfg = read_config(ROOT / "configs/rastrigin_2d/AL-BNN-PDD.yaml")
         self.assertEqual(cfg["problem"]["type"], "rastrigin")
         self.assertEqual(cfg["problem"]["dimension"], 2)
         self.assertEqual(cfg["problem"]["truncation_sigma"], 3.0)

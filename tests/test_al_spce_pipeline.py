@@ -41,7 +41,7 @@ class ALSPCEPipelineTests(unittest.TestCase):
                 resumed.evaluate(points[2], 0, "initial"), expected[2])
 
     def test_stochastic_batches_respect_budget_and_write_valid_records(self):
-        cfg = read_config(ROOT / "configs" / "AL-SPCE.yaml")
+        cfg = read_config(ROOT / "configs" / "stochastic_linear_uniform" / "AL-SPCE.yaml")
         cfg["problem"]["response_seed"] = 42
         cfg["initial_design"].update(size=12, seed=43)
         cfg["metamodel"].update(

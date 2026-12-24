@@ -563,12 +563,17 @@ class BatchedPoolSelector(PoolSelector):
         import numpy as np
         from scipy.spatial import cKDTree
         points = np.asarray(candidates, dtype=float)
-        valid = np.asarray([problem.admissible(x) for x in points])
+        check_many = getattr(problem, 'admissible_many', None)
+        valid = (check_many(points) if callable(check_many) else
+                 np.asarray([problem.admissible(x) for x in points], dtype=bool))
         if len(X):
-            distances, _ = cKDTree(X).query(points)
+            # Beyond the exclusion radius the actual distance is immaterial.
+            # Use a strictly wider bound to include equality and zero-distance duplicates.
+            upper = max(1e-100, 2.0 * self.min_distance)
+            distances, _ = cKDTree(X).query(points, distance_upper_bound=upper)
             valid &= distances > self.min_distance
-        eligible = points[valid]
-        eligible_indices = np.flatnonzero(valid)
+        eligible_indices = None if valid.all() else np.flatnonzero(valid)
+        eligible = points if eligible_indices is None else points[eligible_indices]
         if not len(eligible):
             raise RuntimeError("No eligible candidate; not convergence")
         score_many = getattr(acquisition, "score_many", None)
@@ -577,7 +582,7 @@ class BatchedPoolSelector(PoolSelector):
             raise ValueError("Acquisition scores must be finite")
         selected = np.argmin(scores) if acquisition.direction == "min" else np.argmax(scores)
         return (eligible[selected].tolist(), float(scores[selected]),
-                int(eligible_indices[selected]))
+                int(selected if eligible_indices is None else eligible_indices[selected]))
 
 
 class WeightedKMedoidsBatchSelector(PoolSelector):

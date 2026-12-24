@@ -17,7 +17,7 @@ from pipeline import DEFAULT_CONFIG, ROOT, execute, prepare, read_config, run
 class PipelineTests(unittest.TestCase):
     def test_incompatible_combinations_never_call_g(self):
         for plugin in ("svm", "pce"):
-            cfg = read_config(ROOT/"configs/Kriging_GP.yaml")
+            cfg = read_config(ROOT/"configs/linear_normal/Kriging_GP.yaml")
             cfg["metamodel"] = {"plugin": plugin}
             with tempfile.TemporaryDirectory() as tmp:
                 output = Path(tmp)/"bad"
@@ -29,7 +29,7 @@ class PipelineTests(unittest.TestCase):
 
 
     def test_u_evaluation_rejects_non_u_even_with_gp(self):
-        cfg = read_config(ROOT/"configs/Kriging_GP.yaml")
+        cfg = read_config(ROOT/"configs/linear_normal/Kriging_GP.yaml")
         cfg["acquisition"] = {"factory": "adaptive:MeanBoundaryAcquisition"}
         with patch("g.Problem.g") as oracle, self.assertRaises(CompatibilityError):
             prepare(cfg, "reference")
@@ -58,7 +58,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_all_method_yamls_reference_and_nh_runs(self):
         for name in ("Kriging_GP", "SVM", "PCE", "BNN"):
-            cfg = read_config(ROOT/f"configs/{name}.yaml")
+            cfg = read_config(ROOT/f"configs/linear_normal/{name}.yaml")
             cfg["initial_design"]["size"] = 12
             cfg["sampling"]["pool_size"] = 16
             cfg["evaluation"].update(integration_size=24, audit_size=12, max_true_calls=14)
@@ -150,7 +150,7 @@ class PipelineTests(unittest.TestCase):
             output = io.StringIO()
             with self.subTest(name=name), contextlib.redirect_stdout(output):
                 with patch("g.Problem.g") as oracle:
-                    main(["--config", str(ROOT/f"configs/{name}.yaml"),
+                    main(["--config", str(ROOT/f"configs/linear_normal/{name}.yaml"),
                           "--mode", "paired", "--check-config"])
                     oracle.assert_not_called()
                 result = json.loads(output.getvalue())

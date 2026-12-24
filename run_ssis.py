@@ -275,7 +275,7 @@ def run_one(cfg, out, mode='reference', replay=(), resume_from=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Run ABSVR-SSIS')
-    parser.add_argument('--config', default='configs/ABSVR-SSIS-LS.yaml')
+    parser.add_argument('--config', default='configs/rastrigin_2d/ABSVR-SSIS-LS.yaml')
     parser.add_argument('--output')
     parser.add_argument('--mode', choices=('reference', 'nh', 'paired'))
     parser.add_argument('--resume', action='store_true')

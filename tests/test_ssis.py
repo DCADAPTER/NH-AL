@@ -39,7 +39,7 @@ class SSISTests(unittest.TestCase):
         self.assertTrue(intermediate['stop'])
 
     def test_completed_ssis_source_extends_into_budget_run(self):
-        cfg = read_config('configs/ABSVR-SSIS-LS.yaml')
+        cfg = read_config('configs/rastrigin_2d/ABSVR-SSIS-LS.yaml')
         cfg['repetitions'] = 1
         cfg['sampling'].update(level_size=1000, p0=.01, is_size=100, kde_centers=30)
         cfg['metamodel']['optimize'] = False
@@ -145,7 +145,7 @@ class SSISTests(unittest.TestCase):
 
     def test_common_runner_accepts_paired_ssis(self):
         with contextlib.redirect_stdout(io.StringIO()) as output:
-            main_common(['--config', 'configs/ABSVR-SSIS-Epsilon.yaml',
+            main_common(['--config', 'configs/rastrigin_2d/ABSVR-SSIS-Epsilon.yaml',
                          '--mode', 'paired', '--check-config'])
         self.assertEqual(json.loads(output.getvalue())['modes'], ['reference', 'nh'])
 
@@ -179,7 +179,7 @@ class SSISTests(unittest.TestCase):
         self.assertGreater(estimate['effective_sample_size'], 0)
 
     def test_config_and_small_end_to_end_run(self):
-        cfg = read_config('configs/ABSVR-SSIS-LS.yaml')
+        cfg = read_config('configs/rastrigin_2d/ABSVR-SSIS-LS.yaml')
         self.assertEqual(validate(cfg).kind, 'rastrigin')
         cfg['sampling'].update(level_size=1000, p0=.01, is_size=300, kde_centers=50)
         cfg['metamodel']['optimize'] = False
@@ -203,8 +203,8 @@ class SSISTests(unittest.TestCase):
             self.assertTrue((run_dir/'selection.jsonl').exists())
 
     def test_epsilon_config_and_small_end_to_end_run(self):
-        cfg = read_config('configs/ABSVR-SSIS-Epsilon.yaml')
-        baseline = read_config('configs/AK-MCS-U.yaml')
+        cfg = read_config('configs/rastrigin_2d/ABSVR-SSIS-Epsilon.yaml')
+        baseline = read_config('configs/rastrigin_2d/AK-MCS-U.yaml')
         self.assertEqual(cfg['seed'], baseline['seed'])
         self.assertEqual(cfg['repetitions'], baseline['repetitions'])
         self.assertEqual(cfg['problem'], baseline['problem'])
@@ -235,7 +235,7 @@ class SSISTests(unittest.TestCase):
             self.assertTrue((run_dir/'selection.jsonl').exists())
 
     def test_paired_resume_adopts_legacy_and_replays_observations(self):
-        cfg = read_config('configs/ABSVR-SSIS-LS.yaml')
+        cfg = read_config('configs/rastrigin_2d/ABSVR-SSIS-LS.yaml')
         cfg['repetitions'] = 1
         cfg['sampling'].update(level_size=1000, p0=.01, is_size=100, kde_centers=30)
         cfg['metamodel']['optimize'] = False
@@ -271,7 +271,7 @@ class SSISTests(unittest.TestCase):
                            '--mode', 'paired', '--resume'])
 
     def test_fast_resume_continues_after_pending_evaluation(self):
-        cfg = read_config('configs/ABSVR-SSIS-Epsilon.yaml')
+        cfg = read_config('configs/rastrigin_2d/ABSVR-SSIS-Epsilon.yaml')
         cfg['sampling'].update(level_size=1000, p0=.01, is_size=100, kde_centers=30)
         cfg['metamodel']['optimize'] = False
         cfg['max_true_calls'] = 13
@@ -302,7 +302,7 @@ class SSISTests(unittest.TestCase):
                 [(row['x'], row['y']) for row in observations(resumed/'g_calls.jsonl')])
 
     def test_nh_fast_resume_restores_random_stream(self):
-        cfg = read_config('configs/ABSVR-SSIS-Epsilon.yaml')
+        cfg = read_config('configs/rastrigin_2d/ABSVR-SSIS-Epsilon.yaml')
         cfg['sampling'].update(level_size=300, p0=.02, is_size=50)
         cfg['metamodel']['optimize'] = False
         cfg['nh'].update(steps=2, max_paths=2, max_depth=0)
@@ -322,7 +322,7 @@ class SSISTests(unittest.TestCase):
                                      [r['x'] for r in observations(root/'resume'/name)])
 
     def test_negative_quantile_threshold_is_clamped_to_zero_for_selection_and_nh(self):
-        cfg = read_config('configs/ABSVR-SSIS-Epsilon-fixed.yaml')
+        cfg = read_config('configs/rastrigin_2d/ABSVR-SSIS-Epsilon-fixed.yaml')
         cfg['problem'].update(type='linear_normal', beta=0.5)
         cfg['sampling'].update(level_size=1000, p0=.05, is_size=100, kde_centers=30)
         cfg['metamodel']['optimize'] = False
@@ -357,7 +357,7 @@ class SSISTests(unittest.TestCase):
             self.assertEqual(seen_nh_thresholds, [max(0.0, q) for q in raw_quantiles])
 
     def test_completed_paired_ssis_source_fast_resumes_both_modes_into_budget_run(self):
-        cfg = read_config('configs/ABSVR-SSIS-Epsilon-final.yaml')
+        cfg = read_config('configs/rastrigin_2d/ABSVR-SSIS-Epsilon-final.yaml')
         cfg['repetitions'] = 1
         cfg['sampling'].update(level_size=1000, p0=.01, is_size=100, kde_centers=30)
         cfg['metamodel']['optimize'] = False

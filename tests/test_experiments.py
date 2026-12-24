@@ -14,7 +14,7 @@ from pipeline import ROOT, read_config
 
 class ExperimentTests(unittest.TestCase):
     def config(self):
-        cfg = read_config(ROOT/'configs/AK-MCS-U.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_2d/AK-MCS-U.yaml')
         cfg['repetitions'] = 2
         cfg['initial_design'].update(size=4, restarts=1, iterations=5)
         cfg['sampling']['pool_size'] = 16
@@ -114,7 +114,7 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(second["problem"]["response_seed"], 100091)
 
     def test_completed_absvr_can_extend_to_budget_in_new_directory(self):
-        cfg = read_config(ROOT/'configs/ABSVR-LS.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_2d/ABSVR-LS.yaml')
         cfg['repetitions'] = 1
         cfg['initial_design'].update(restarts=1, iterations=5)
         cfg['sampling']['pool_size'] = 32
@@ -136,7 +136,7 @@ class ExperimentTests(unittest.TestCase):
             repeat(cfg, 'reference', target, resume=True, source=source)
 
     def test_completed_absvr_checkpoint_fast_resumes_in_new_directory(self):
-        cfg = read_config(ROOT/'configs/ABSVR-LS.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_2d/ABSVR-LS.yaml')
         cfg['repetitions'] = 1
         cfg['initial_design'].update(restarts=1, iterations=5)
         cfg['sampling']['pool_size'] = 32
@@ -153,7 +153,7 @@ class ExperimentTests(unittest.TestCase):
             self.assertEqual(result[0]['summary']['n_true_calls'], 12)
 
     def test_interrupted_absvr_fast_resumes_when_output_changes_or_target_missing(self):
-        cfg = read_config(ROOT/'configs/ABSVR-LS.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_2d/ABSVR-LS.yaml')
         cfg['repetitions'] = 1
         cfg['output'] = 'runs/original-dir'
         cfg['initial_design'].update(restarts=1, iterations=5)
@@ -182,7 +182,7 @@ class ExperimentTests(unittest.TestCase):
             self.assertEqual(result[0]['summary']['n_true_calls'], 12)
 
     def test_completed_paired_absvr_epsilon_final_fast_resumes_into_budget_run(self):
-        cfg = read_config(ROOT/'configs/ABSVR-Epsilon-final.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_2d/ABSVR-Epsilon-final.yaml')
         cfg['repetitions'] = 1
         cfg['initial_design'].update(restarts=1, iterations=5)
         cfg['sampling']['pool_size'] = 32

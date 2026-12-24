@@ -510,7 +510,7 @@
       "implementation": {
         "status": "implemented",
         "paper_reproduction_verified": false,
-        "config": "configs/AK-MCS-C2.yaml",
+        "config": "configs/rastrigin_2d/AK-MCS-C2.yaml",
         "verified_details": "Eqs.(12)-(17) closed-form LOO predictors and Jackknife+ (J+GP) / Jackknife-minmax (J-minmax-GP) conformal intervals, Eqs.(27)-(29) C2 acquisition with piecewise analytical NH gradient, and Eqs.(30)-(31) certified failure probability gap stopping."
       }
     },
@@ -545,7 +545,7 @@
       "implementation": {
         "status": "implemented",
         "paper_reproduction_verified": false,
-        "config": "configs/ASVM-MCS.yaml",
+        "config": "configs/rastrigin_2d/ASVM-MCS.yaml",
         "verified_details": "Eq.(15)-(17) distance-to-boundary / distance-to-training ratio acquisition in SVM margin, and Eq.(12)-(14) exponential margin-ratio stopping criterion."
       }
     },

@@ -1,4 +1,4 @@
-﻿"""Command-line entry point; components and the AL loop live in pipeline.py."""
+"""Command-line entry point; components and the AL loop live in pipeline.py."""
 import argparse
 import json
 import sys
@@ -15,8 +15,9 @@ COMPARISON_METHODS = ('AK-MCS-EFF', 'AK-MCS-U', 'AK-MCS-C2', 'ABSVR-Epsilon',
 def comparison_config(method, dimension):
     if method not in COMPARISON_METHODS or dimension not in (2, 100):
         raise ValueError('Choose one of the five comparison methods and dimension 2 or 100')
+    subdir = 'rastrigin_100d' if dimension == 100 else 'rastrigin_2d'
     suffix = '-Rastrigin_100' if dimension == 100 else ('-final' if method.startswith('ABSVR') else '')
-    cfg = read_config(ROOT / 'configs' / f'{method}{suffix}.yaml')
+    cfg = read_config(ROOT / 'configs' / subdir / f'{method}{suffix}.yaml')
     size = 10 if dimension == 2 else 50
     population = 60_000 if dimension == 2 else 1_000_000
     cfg.update(seed=20261015, repetitions=30, mode='paired',

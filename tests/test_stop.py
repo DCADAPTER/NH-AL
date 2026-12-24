@@ -19,7 +19,7 @@ EFFStop = importlib.import_module('stop.AK-MCS-EFF').Stop
 
 class StopTests(unittest.TestCase):
     def config(self):
-        cfg = read_config(ROOT/'configs/AK-MCS-U.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_2d/AK-MCS-U.yaml')
         cfg['initial_design'].update(size=4, method='random_from_mc_population')
         cfg['sampling'].update(population='integration', pool_size=12)
         cfg['evaluation']['stop']['population_mode'] = 'shared'
@@ -144,7 +144,7 @@ class StopTests(unittest.TestCase):
         self.assertFalse(result['learning_converged'])
         self.assertFalse(result['converged'])
 
-        cfg = read_config(ROOT/'configs/AK-MCS-EFF.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_2d/AK-MCS-EFF.yaml')
         self.assertEqual(cfg['acquisition']['factory'],
                          'adaptive:EFFAcquisition')
         self.assertEqual(cfg['evaluation']['stop']['factory'],
@@ -265,3 +265,33 @@ class StopTests(unittest.TestCase):
         self.assertFalse(result['converged'])
         self.assertFalse(result['expand_population'])
         self.assertEqual(result['stop_reason'], 'budget_exhausted')
+
+    def test_budget_only_suppresses_early_stop_and_expansion(self):
+        C2Stop = importlib.import_module('stop.AK-MCS-C2').Stop
+
+        class UAcq:
+            def score_many(self, points): return [3.0 for _ in points]
+
+        class EFFAcq:
+            def score_many(self, points): return [0.0 for _ in points]
+
+        class C2Acq:
+            def conformal_bounds(self, points):
+                import numpy as np
+                return np.full(len(points), 1.0), np.full(len(points), 2.0)
+
+        class DummyModel:
+            X = []
+
+        for plugin, acq in [
+            (Stop({'population_mode': 'holdout', 'min_u': 2.0, 'max_mc_cov': 0.05, 'budget_only': True}), UAcq()),
+            (EFFStop({'population_mode': 'holdout', 'max_eff': 0.001, 'max_mc_cov': 0.05, 'budget_only': True}), EFFAcq()),
+            (C2Stop({'population_mode': 'holdout', 'epsilon_stop': 0.001, 'max_mc_cov': 0.05, 'budget_only': True}), C2Acq()),
+        ]:
+            for cov in (0.01, None):
+                res = plugin.evaluate(DummyModel(), acq, [[1.0], [2.0]], {'mc_cov': cov})
+                self.assertTrue(res['learning_converged'])
+                self.assertFalse(res['converged'])
+                self.assertFalse(res['stop'])
+                self.assertFalse(res['expand_population'])
+                self.assertEqual(res['stop_reason'], 'continue')

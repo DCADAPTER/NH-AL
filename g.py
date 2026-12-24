@@ -29,10 +29,12 @@ class Problem:
         if self.truncation_sigma is not None:
             self.input_distribution = "truncated_standard_normal_independent"
         if self.kind not in ("linear_normal", "four_branch", "rastrigin",
-                             "stochastic_linear_uniform"):
+                             "stochastic_linear_uniform", "rp63"):
             raise ValueError("Unknown problem: " + self.kind)
         if self.kind == "four_branch" and self.d != 2:
             raise ValueError(f"{self.kind} requires dimension=2")
+        if self.kind == "rp63" and self.d < 2:
+            raise ValueError(f"{self.kind} requires dimension>=2")
         if self.stochastic_response and (
                 not math.isfinite(self.latent_half_width) or self.latent_half_width <= 0):
             raise ValueError("latent_half_width must be finite and positive")
@@ -75,6 +77,8 @@ class Problem:
             return self.beta - sum(x) / math.sqrt(self.d) + latent
         if self.kind == "rastrigin":
             return self.threshold - sum(v*v - 5*math.cos(2*math.pi*v) for v in x)
+        if self.kind == "rp63":
+            return 0.1 * sum(v * v for v in x[1:]) - x[0] - 4.5
         a, b = x
         return min(3 + .1*(a-b)**2 - (a+b)/math.sqrt(2),
                    3 + .1*(a-b)**2 + (a+b)/math.sqrt(2),
@@ -97,6 +101,14 @@ class Problem:
 
 class ArrayNormalProblem(Problem):
     """Generate large MC arrays in blocks, preserving Problem.sample's exact RNG stream."""
+
+    def admissible_many(self, points):
+        import numpy as np
+        if points.ndim != 2 or points.shape[1] != self.d:
+            return np.zeros(len(points), dtype=bool)
+        if math.isinf(self.bound):
+            return np.isfinite(points).all(axis=1)
+        return ((points >= -self.bound) & (points <= self.bound)).all(axis=1)
 
     def sample(self, rng, n, search=False):
         import numpy as np

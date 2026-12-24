@@ -188,7 +188,7 @@ class AKMCSC2Tests(unittest.TestCase):
         self.assertEqual(res_expand["stop_reason"], "continue")
 
     def test_ak_mcs_c2_config_preflight_and_paired_run(self):
-        cfg_path = ROOT / "configs/AK-MCS-C2.yaml"
+        cfg_path = ROOT / "configs/rastrigin_2d/AK-MCS-C2.yaml"
         self.assertTrue(cfg_path.is_file())
         cfg = read_config(cfg_path)
         self.assertEqual(cfg["problem"]["type"], "rastrigin")

@@ -162,7 +162,7 @@ class OptimizeEveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / 'ssis_resume'
             cfg_path = Path(tmp) / 'ssis.yaml'
-            cfg = read_config(Path(__file__).resolve().parent.parent / 'configs' / 'ABSVR-SSIS-Epsilon.yaml')
+            cfg = read_config(Path(__file__).resolve().parent.parent / 'configs' / 'rastrigin_2d' / 'ABSVR-SSIS-Epsilon.yaml')
             cfg['output'] = str(out)
             cfg['repetitions'] = 1
             cfg['initial_design'].update(size=6, restarts=1, iterations=5)
@@ -202,7 +202,7 @@ class OptimizeEveryTests(unittest.TestCase):
 
     def test_all_100d_configs_have_optimize_every_10_and_validate(self):
         root = Path(__file__).resolve().parent.parent
-        configs_100d = sorted((root / 'configs').glob('*Rastrigin_100*.yaml'))
+        configs_100d = sorted((root / 'configs' / 'rastrigin_100d').glob('*Rastrigin_100*.yaml'))
         self.assertGreaterEqual(len(configs_100d), 10)
         for path in configs_100d:
             cfg = read_config(path)

@@ -15,7 +15,7 @@ from initial_design import initial_design
 from metamodels import Metamodel, create_metamodel, validate_pipeline
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_CONFIG = ROOT / "configs" / "Kriging_GP.yaml"
+DEFAULT_CONFIG = ROOT / "configs" / "linear_normal" / "Kriging_GP.yaml"
 
 
 def read_config(path):
@@ -322,6 +322,10 @@ def prepare(cfg, mode):
     integration = problem.sample(random.Random(seed+22), cfg["evaluation"]["integration_size"])
     audit = problem.sample(random.Random(seed+33), cfg["evaluation"]["audit_size"], search=True)
     evaluator = factory(cfg["evaluation"], cfg["evaluation"], integration, audit)
+    if (cfg.get("sample_storage") == "seeded_problem_sample" and
+            cfg["evaluation"]["factory"] == "evaluation:PluginMCEvaluation" and
+            cfg["acquisition"]["factory"] in ("adaptive:UAcquisition", "adaptive:EFFAcquisition", "adaptive:C2Acquisition")):
+        evaluator.reuse_population_predictions = True
     population_source = cfg["sampling"].get("population")
     if population_source not in (None, "integration", "independent"):
         raise ValueError("sampling.population must be integration or independent, or omitted")

@@ -7,6 +7,8 @@ Jackknife-minmax conformal prediction intervals from P15 (AK-MCS-C2),
 Section 3.1-3.2, Eqs. (12)-(17).
 """
 import math
+import sys
+from importlib.util import find_spec
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
 from scipy.spatial.distance import cdist
@@ -40,6 +42,8 @@ class OrdinaryKriging(ArrayModel):
             raise ValueError('kernel must be product or additive')
         self.isotropic = bool(cfg.get('isotropic', False))
         self.additive_kernel = additive_kernel_backend(cfg)
+        self.cuda_bulk_moments = (cfg.get('kernel_device') == 'cuda' and self.kernel == 'additive'
+                                  and sys.platform == 'linux' and find_spec('triton') is not None)
         self.restarts = integer(cfg.get('optimizer_restarts', 2), 'optimizer_restarts', 0)
         self.batch_size = integer(cfg.get('batch_size', 4096), 'batch_size')
         self.conformal_alpha = float(cfg.get('conformal_alpha', 0.1))
@@ -207,6 +211,7 @@ class OrdinaryKriging(ArrayModel):
                                   if self.kernel == 'additive' else 'exp(-sum(theta_j*delta_j**2))'),
                      kernel=self.kernel, isotropic=self.isotropic,
                      kernel_device=self.cfg.get('kernel_device', 'cpu'),
+                     bulk_moment_backend=('torch_compiled_cuda' if self.cuda_bulk_moments else 'scipy'),
                      theta=self.theta.tolist(), beta=self.y_center+self.y_scale*self.beta,
                      process_variance=self.sigma2*self.y_scale**2,
                      estimation='profile_maximum_likelihood', objective=best_objective,
@@ -349,6 +354,9 @@ class OrdinaryKriging(ArrayModel):
         x = np.asarray(X, dtype=float)
         if x.ndim != 2 or x.shape[1] != self.dimension or not np.isfinite(x).all():
             raise ValueError('Expected finite X with shape (n,d)')
+        if self.cuda_bulk_moments and len(x) >= 256:
+            from .kriging_bulk import compiled_kernel, predict_moments
+            return predict_moments(self, x, 'cuda', compiled_kernel())
         means, variances = np.empty(len(x)), np.empty(len(x))
         for start in range(0, len(x), self.batch_size):
             end = start + self.batch_size

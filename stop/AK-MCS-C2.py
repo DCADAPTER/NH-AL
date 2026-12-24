@@ -25,6 +25,7 @@ class Stop:
         self.requires_independent_population = self.population_mode == "holdout"
         self.epsilon_stop = positive(cfg.get("epsilon_stop", 1e-3), "stop.epsilon_stop")
         self.max_mc_cov = positive(cfg.get("max_mc_cov", 0.05), "stop.max_mc_cov")
+        self.budget_only = bool(cfg.get("budget_only", False))
 
     def _bounds(self, model, acquisition, points):
         if callable(getattr(acquisition, "conformal_bounds", None)):
@@ -81,7 +82,7 @@ class Stop:
         learning = bool(pf_gap <= self.epsilon_stop)
         cov = metrics["mc_cov"]
         precision = cov is not None and math.isfinite(cov) and cov <= self.max_mc_cov
-        converged = learning and precision
+        converged = learning and precision and not self.budget_only
         reason = "converged_holdout_c2" if self.requires_independent_population else "converged_ak_mcs_c2"
         return {
             "population_mode": self.population_mode,
@@ -97,7 +98,7 @@ class Stop:
             "mc_precision_met": precision,
             "converged": converged,
             "stop": converged,
-            "expand_population": learning and not precision,
+            "expand_population": learning and not precision and not self.budget_only,
             "stop_reason": reason if converged else "continue",
         }
 

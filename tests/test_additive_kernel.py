@@ -107,7 +107,7 @@ class AdditiveKernelTests(unittest.TestCase):
 
     def test_all_100d_rastrigin_configs_use_additive_isotropic(self):
         root = Path(__file__).resolve().parent.parent
-        configs_100d = sorted((root / 'configs').glob('*Rastrigin_100*.yaml'))
+        configs_100d = sorted((root / 'configs' / 'rastrigin_100d').glob('*Rastrigin_100*.yaml'))
         self.assertEqual(len(configs_100d), 10)
         for path in configs_100d:
             cfg = read_config(path)

@@ -20,6 +20,7 @@ class Stop:
         self.requires_independent_population = self.population_mode == "holdout"
         self.min_u = positive(cfg["min_u"], "stop.min_u")
         self.max_mc_cov = positive(cfg["max_mc_cov"], "stop.max_mc_cov")
+        self.budget_only = bool(cfg.get("budget_only", False))
 
     def evaluate(self, model, acquisition, population, metrics):
         if len(population) == 0:
@@ -42,12 +43,12 @@ class Stop:
         learning = bool(minimum >= self.min_u)
         cov = metrics["mc_cov"]
         precision = cov is not None and math.isfinite(cov) and cov <= self.max_mc_cov
-        converged = learning and precision
+        converged = learning and precision and not self.budget_only
         reason = "converged_holdout_u" if self.requires_independent_population else "converged_ak_mcs_u"
         return {"population_mode": self.population_mode,
                 "population_min_u": float(minimum) if len(unobserved) else None,
                 "u_scored_points": len(unobserved), "learning_converged": learning,
                 "mc_precision_met": precision, "converged": converged,
                 "stop": converged,
-                "expand_population": learning and not precision,
+                "expand_population": learning and not precision and not self.budget_only,
                 "stop_reason": reason if converged else "continue"}

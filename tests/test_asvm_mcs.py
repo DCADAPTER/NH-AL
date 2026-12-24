@@ -159,7 +159,7 @@ class ASVMMCSTests(unittest.TestCase):
         self.assertTrue(res["expand_population"])
 
     def test_pipeline_validation_and_compatibility(self):
-        cfg = read_config(ROOT / "configs/ASVM-MCS.yaml")
+        cfg = read_config(ROOT / "configs/rastrigin_2d/ASVM-MCS.yaml")
         pair = prepare_runs(cfg, "paired")
         self.assertIn("reference", pair)
         self.assertIn("nh", pair)
@@ -171,7 +171,7 @@ class ASVMMCSTests(unittest.TestCase):
             prepare(cfg_bad, "reference")
 
     def test_asvm_mcs_full_paired_execution(self):
-        cfg = read_config(ROOT / "configs/ASVM-MCS.yaml")
+        cfg = read_config(ROOT / "configs/rastrigin_2d/ASVM-MCS.yaml")
         cfg["initial_design"]["size"] = 16
         cfg["sampling"]["pool_size"] = 300
         cfg["evaluation"]["integration_size"] = 300

@@ -26,7 +26,7 @@ class RastriginTests(unittest.TestCase):
             Problem({'type': 'four_branch', 'dimension': 3})
 
     def test_100d_config_changes_only_problem_and_theta_dimension(self):
-        cfg = read_config(ROOT/'configs/AK-MCS-EFF-Rastrigin_100.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_100d/AK-MCS-EFF-Rastrigin_100.yaml')
         self.assertEqual(cfg['problem']['dimension'], 100)
         self.assertEqual(cfg['problem']['threshold'], 150)
         model = OrdinaryKriging(cfg['metamodel'])
@@ -136,7 +136,7 @@ class RastriginTests(unittest.TestCase):
         self.assertEqual(a[0],b[0]); self.assertAlmostEqual(a[1],b[1])
 
     def test_paired_saved_initial_points_and_observations_are_identical(self):
-        cfg = read_config(ROOT/'configs/AK-MCS-U.yaml')
+        cfg = read_config(ROOT/'configs/rastrigin_2d/AK-MCS-U.yaml')
         cfg['initial_design'].update(size=10,restarts=2,iterations=40)
         cfg['metamodel'].update(optimize=False,batch_size=17)
         cfg['evaluation'].update(integration_size=64,max_true_calls=11)

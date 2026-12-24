@@ -1,4 +1,4 @@
-﻿"""Hamiltonian branching into bounded local search, budgets and preflight."""
+"""Hamiltonian branching into bounded local search, budgets and preflight."""
 import json
 import math
 import random
@@ -122,7 +122,7 @@ class ChildTests(unittest.TestCase):
         self.assertEqual(log['branches'],0)
 
     def test_invalid_child_configuration_fails_before_true_calls_or_outputs(self):
-        cfg=read_config(ROOT/'configs/AK-MCS-U.yaml')
+        cfg=read_config(ROOT/'configs/rastrigin_2d/AK-MCS-U.yaml')
         cfg['evaluation']['integration_size']=16
         cfg['initial_design'].update(restarts=1,iterations=1)
         for settings in ({'method':'adam'}, {'method':'lbfgsb','radius':0},
